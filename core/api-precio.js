@@ -106,7 +106,7 @@ export async function initPrecioWS() {
   _connectWS();          // luego WS toma el relevo
 }
 
-const HISTORY_KEY = 'btc-history-v2'; // v2 = 900 days
+const HISTORY_KEY = 'btc-history-v3'; // v3 = OHLCV candlestick format
 const HISTORY_TTL = 3600000; // 1 hora en ms
 
 export async function getBtcHistory() {
@@ -119,7 +119,13 @@ export async function getBtcHistory() {
     const json = await r.json();
     const seen = new Set();
     const data = (Array.isArray(json) ? json : [])
-      .map(c => ({ time: new Date(c[0]).toISOString().slice(0, 10), value: parseFloat(c[4]) }))
+      .map(c => ({
+        time:  new Date(c[0]).toISOString().slice(0, 10),
+        open:  parseFloat(c[1]),
+        high:  parseFloat(c[2]),
+        low:   parseFloat(c[3]),
+        close: parseFloat(c[4]),
+      }))
       .filter(p => { if (seen.has(p.time)) return false; seen.add(p.time); return true; });
     if (data.length > 0) {
       localStorage.setItem(HISTORY_KEY, JSON.stringify({ data, fetchedAt: Date.now() }));

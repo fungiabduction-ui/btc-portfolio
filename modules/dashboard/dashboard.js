@@ -7,28 +7,37 @@ const _charts = {};
 let _timeframe = '1D';
 let _lastMetrics = null;
 
-// ── Aggregation helpers ────────────────────────────────────────────────
+// ── Aggregation helpers (OHLCV) ────────────────────────────────────────
 function aggregateWeekly(data) {
   const map = new Map();
-  data.forEach(({ time, value }) => {
-    const d = new Date(time + 'T12:00:00Z');
-    const dow = d.getUTCDay();
-    const diff = dow === 0 ? -6 : 1 - dow;
-    const mon = new Date(d);
-    mon.setUTCDate(d.getUTCDate() + diff);
-    const key = mon.toISOString().slice(0, 10);
-    map.set(key, value);
+  data.forEach(c => {
+    const key = opDateToBar(c.time, '1W');
+    if (!map.has(key)) {
+      map.set(key, { time: key, open: c.open, high: c.high, low: c.low, close: c.close });
+    } else {
+      const b = map.get(key);
+      b.high  = Math.max(b.high, c.high);
+      b.low   = Math.min(b.low,  c.low);
+      b.close = c.close; // última vela del período
+    }
   });
-  return [...map].map(([time, value]) => ({ time, value })).sort((a, b) => a.time < b.time ? -1 : 1);
+  return [...map.values()].sort((a, b) => a.time < b.time ? -1 : 1);
 }
 
 function aggregateMonthly(data) {
   const map = new Map();
-  data.forEach(({ time, value }) => {
-    const key = time.slice(0, 7) + '-01';
-    map.set(key, value);
+  data.forEach(c => {
+    const key = c.time.slice(0, 7) + '-01';
+    if (!map.has(key)) {
+      map.set(key, { time: key, open: c.open, high: c.high, low: c.low, close: c.close });
+    } else {
+      const b = map.get(key);
+      b.high  = Math.max(b.high, c.high);
+      b.low   = Math.min(b.low,  c.low);
+      b.close = c.close;
+    }
   });
-  return [...map].map(([time, value]) => ({ time, value })).sort((a, b) => a.time < b.time ? -1 : 1);
+  return [...map.values()].sort((a, b) => a.time < b.time ? -1 : 1);
 }
 
 function opDateToBar(dateStr, tf) {
@@ -311,16 +320,17 @@ async function renderChartPrice(m) {
     return;
   }
 
-  // Agregar/reemplazar punto de hoy con precio actual
+  // Actualizar vela de hoy con precio actual
   const today = new Date().toISOString().slice(0, 10);
-  const raw = history.map(p => ({ ...p }));
-  const todayIdx = raw.findIndex(p => p.time === today);
+  const raw = history.map(c => ({ ...c }));
+  const todayIdx = raw.findIndex(c => c.time === today);
   if (todayIdx >= 0) {
-    raw[todayIdx] = { time: today, value: m.precio };
+    const c = raw[todayIdx];
+    raw[todayIdx] = { time: today, open: c.open, high: Math.max(c.high, m.precio), low: Math.min(c.low, m.precio), close: m.precio };
   } else {
-    const futureIdx = raw.findIndex(p => p.time > today);
+    const futureIdx = raw.findIndex(c => c.time > today);
     if (futureIdx >= 0) raw.splice(futureIdx);
-    raw.push({ time: today, value: m.precio });
+    raw.push({ time: today, open: m.precio, high: m.precio, low: m.precio, close: m.precio });
   }
 
   // Agregar data según temporalidad
@@ -341,16 +351,15 @@ async function renderChartPrice(m) {
     height: 320,
   });
 
-  // Serie de precio (área)
-  const series = chart.addAreaSeries({
-    lineColor: 'rgba(245,166,35,.9)',
-    topColor: 'rgba(245,166,35,.15)',
-    bottomColor: 'rgba(245,166,35,0)',
-    lineWidth: 2,
+  // Serie de velas japonesas
+  const series = chart.addCandlestickSeries({
+    upColor:          '#00e5a0',
+    downColor:        '#ff4d6d',
+    borderUpColor:    '#00e5a0',
+    borderDownColor:  '#ff4d6d',
+    wickUpColor:      '#00e5a0',
+    wickDownColor:    '#ff4d6d',
     priceFormat: { type: 'price', precision: 0, minMove: 1 },
-    crosshairMarkerVisible: true,
-    crosshairMarkerRadius: 4,
-    lastValueVisible: false,
   });
   series.setData(data);
 

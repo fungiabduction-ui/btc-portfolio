@@ -4,7 +4,57 @@ import { getAlertas, saveAlertas, getBtcHistory } from '../../core/api-precio.js
 
 let _app = null;
 const _charts = {};
+let _timeframe = '1D';
+let _lastMetrics = null;
 
+// ── Aggregation helpers ────────────────────────────────────────────────
+function aggregateWeekly(data) {
+  const map = new Map();
+  data.forEach(({ time, value }) => {
+    const d = new Date(time + 'T12:00:00Z');
+    const dow = d.getUTCDay();
+    const diff = dow === 0 ? -6 : 1 - dow;
+    const mon = new Date(d);
+    mon.setUTCDate(d.getUTCDate() + diff);
+    const key = mon.toISOString().slice(0, 10);
+    map.set(key, value);
+  });
+  return [...map].map(([time, value]) => ({ time, value })).sort((a, b) => a.time < b.time ? -1 : 1);
+}
+
+function aggregateMonthly(data) {
+  const map = new Map();
+  data.forEach(({ time, value }) => {
+    const key = time.slice(0, 7) + '-01';
+    map.set(key, value);
+  });
+  return [...map].map(([time, value]) => ({ time, value })).sort((a, b) => a.time < b.time ? -1 : 1);
+}
+
+function opDateToBar(dateStr, tf) {
+  if (!dateStr) return dateStr;
+  if (tf === '1W') {
+    const d = new Date(dateStr + 'T12:00:00Z');
+    const dow = d.getUTCDay();
+    const diff = dow === 0 ? -6 : 1 - dow;
+    const mon = new Date(d);
+    mon.setUTCDate(d.getUTCDate() + diff);
+    return mon.toISOString().slice(0, 10);
+  }
+  if (tf === '1M') return dateStr.slice(0, 7) + '-01';
+  return dateStr;
+}
+
+function setChartTimeframe(tf) {
+  _timeframe = tf;
+  if (_charts.ro)   { try { _charts.ro.disconnect(); } catch {} delete _charts.ro; }
+  if (_charts.price){ try { _charts.price.remove();  } catch {} delete _charts.price; }
+  delete _charts.priceSeries;
+  delete _charts.compraSeries;
+  delete _charts.ventaSeries;
+  delete _charts._building;
+  if (_lastMetrics) renderChartPrice(_lastMetrics);
+}
 
 const PH = [
   {l:'Ene 24',y:39500},{l:'Feb 24',y:47000},{l:'Mar 24',y:63800},{l:'Abr 24',y:63000},
@@ -29,21 +79,18 @@ export function init(app) {
 
 export function destroy() {
   window.removeEventListener('alertas:updated', renderAlertas);
-  if (_charts.price) {
-    try { _charts.price.remove(); } catch(e) {}
-    delete _charts.price;
-  }
-  if (_charts.ro) {
-    try { _charts.ro.disconnect(); } catch(e) {}
-    delete _charts.ro;
-  }
-  if (_charts.priceSeries) delete _charts.priceSeries;
+  if (_charts.ro)   { try { _charts.ro.disconnect(); } catch {} delete _charts.ro; }
+  if (_charts.price){ try { _charts.price.remove();  } catch {} delete _charts.price; }
+  delete _charts.priceSeries;
+  delete _charts.compraSeries;
+  delete _charts.ventaSeries;
   delete _charts._building;
 }
 
 export function render() {
   destroy();
   const m = getMetrics();
+  _lastMetrics = m;
   const el = document.getElementById('dash-content');
   if (!el) return;
   if (!m) {
@@ -119,14 +166,21 @@ export function render() {
     </div>
   </div>`;
 
-  // 4. Gráfico BTC (arriba del fold — antes de las tablas)
+  // 4. Gráfico BTC
   html += `<div class="chart-card">
     <div class="chart-title">
       <span>📊 BTC/USDT — Historial + Operaciones</span>
-      <div class="chart-legend">
-        <div class="leg-item"><div class="leg-dot" style="background:var(--gold)"></div>Precio</div>
-        <div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div>Compra</div>
-        <div class="leg-item"><div class="leg-dot" style="background:var(--red)"></div>Venta</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="tf-selector">
+          <button class="tf-btn ${_timeframe==='1D'?'active':''}" onclick="setChartTimeframe('1D')">1D</button>
+          <button class="tf-btn ${_timeframe==='1W'?'active':''}" onclick="setChartTimeframe('1W')">1W</button>
+          <button class="tf-btn ${_timeframe==='1M'?'active':''}" onclick="setChartTimeframe('1M')">1M</button>
+        </div>
+        <div class="chart-legend">
+          <div class="leg-item"><div class="leg-dot" style="background:var(--gold)"></div>Precio</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div>Compra</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--red)"></div>Venta</div>
+        </div>
       </div>
     </div>
     <div class="dash-chart-wrap"><div id="chart-price-lw"></div></div>
@@ -257,29 +311,28 @@ async function renderChartPrice(m) {
     return;
   }
 
-  // Override último punto con precio actual
+  // Agregar/reemplazar punto de hoy con precio actual
   const today = new Date().toISOString().slice(0, 10);
-  const data = history.map(p => ({ ...p }));
-  const todayIdx = data.findIndex(p => p.time === today);
+  const raw = history.map(p => ({ ...p }));
+  const todayIdx = raw.findIndex(p => p.time === today);
   if (todayIdx >= 0) {
-    data[todayIdx] = { time: today, value: m.precio };
+    raw[todayIdx] = { time: today, value: m.precio };
   } else {
-    // Remove any future-dated candles beyond today and append today
-    const futureIdx = data.findIndex(p => p.time > today);
-    if (futureIdx >= 0) data.splice(futureIdx);
-    data.push({ time: today, value: m.precio });
+    const futureIdx = raw.findIndex(p => p.time > today);
+    if (futureIdx >= 0) raw.splice(futureIdx);
+    raw.push({ time: today, value: m.precio });
   }
 
+  // Agregar data según temporalidad
+  let data;
+  if (_timeframe === '1W')      data = aggregateWeekly(raw);
+  else if (_timeframe === '1M') data = aggregateMonthly(raw);
+  else                          data = raw;
+
   const chart = LightweightCharts.createChart(container, {
-    layout: {
-      background: { type: 'solid', color: 'transparent' },
-      textColor: '#6b8fa8',
-    },
-    grid: {
-      vertLines: { color: 'rgba(26,58,82,.3)' },
-      horzLines: { color: 'rgba(26,58,82,.3)' },
-    },
-    rightPriceScale: { borderColor: '#1a3a52', scaleMargins: { top: 0.1, bottom: 0.05 } },
+    layout: { background: { type: 'solid', color: 'transparent' }, textColor: '#6b8fa8' },
+    grid: { vertLines: { color: 'rgba(26,58,82,.3)' }, horzLines: { color: 'rgba(26,58,82,.3)' } },
+    rightPriceScale: { borderColor: '#1a3a52', scaleMargins: { top: 0.12, bottom: 0.08 } },
     timeScale: { borderColor: '#1a3a52', timeVisible: false },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
     handleScroll: true,
@@ -288,6 +341,7 @@ async function renderChartPrice(m) {
     height: 320,
   });
 
+  // Serie de precio (área)
   const series = chart.addAreaSeries({
     lineColor: 'rgba(245,166,35,.9)',
     topColor: 'rgba(245,166,35,.15)',
@@ -295,62 +349,73 @@ async function renderChartPrice(m) {
     lineWidth: 2,
     priceFormat: { type: 'price', precision: 0, minMove: 1 },
     crosshairMarkerVisible: true,
-    crosshairMarkerRadius: 5,
+    crosshairMarkerRadius: 4,
+    lastValueVisible: false,
   });
-
   series.setData(data);
 
-  // Markers en fecha exacta
-  const markers = [];
-  (m.lotesActivos || []).forEach(l => {
-    if (l.fecha) markers.push({
-      time: l.fecha,
-      position: 'belowBar',
-      color: '#00e5a0',
-      shape: 'arrowUp',
-      text: l.id,
-      size: 1,
-    });
-  });
-  (m.ventasActivas || []).forEach(v => {
-    if (v.fecha) markers.push({
-      time: v.fecha,
-      position: 'aboveBar',
-      color: '#ff4d6d',
-      shape: 'arrowDown',
-      text: v.id,
-      size: 1,
-    });
-  });
-  markers.sort((a, b) => a.time < b.time ? -1 : 1);
-  series.setMarkers(markers);
+  // Serie de compras — puntos en precio exacto
+  const compraData = (m.lotesActivos || [])
+    .filter(l => l.fecha && l.precioCompra)
+    .map(l => ({ time: opDateToBar(l.fecha, _timeframe), value: l.precioCompra }))
+    .sort((a, b) => a.time < b.time ? -1 : 1);
 
-  // Líneas horizontales
+  if (compraData.length) {
+    const cs = chart.addLineSeries({
+      color: '#00e5a0',
+      lineVisible: false,
+      pointMarkersVisible: true,
+      pointMarkersRadius: 5,
+      lastValueVisible: false,
+      priceLineVisible: false,
+      crosshairMarkerVisible: true,
+      crosshairMarkerRadius: 7,
+      crosshairMarkerBorderColor: '#00e5a0',
+      crosshairMarkerBackgroundColor: '#00e5a0',
+    });
+    cs.setData(compraData);
+    _charts.compraSeries = cs;
+  }
+
+  // Serie de ventas — puntos en precio exacto
+  const ventaData = (m.ventasActivas || [])
+    .filter(v => v.fecha && v.precioVenta)
+    .map(v => ({ time: opDateToBar(v.fecha, _timeframe), value: v.precioVenta }))
+    .sort((a, b) => a.time < b.time ? -1 : 1);
+
+  if (ventaData.length) {
+    const vs = chart.addLineSeries({
+      color: '#ff4d6d',
+      lineVisible: false,
+      pointMarkersVisible: true,
+      pointMarkersRadius: 5,
+      lastValueVisible: false,
+      priceLineVisible: false,
+      crosshairMarkerVisible: true,
+      crosshairMarkerRadius: 7,
+      crosshairMarkerBorderColor: '#ff4d6d',
+      crosshairMarkerBackgroundColor: '#ff4d6d',
+    });
+    vs.setData(ventaData);
+    _charts.ventaSeries = vs;
+  }
+
+  // Líneas horizontales BE + PPP
   if (m.breakeven > 0) {
     series.createPriceLine({
-      price: m.breakeven,
-      color: 'rgba(245,166,35,.7)',
-      lineWidth: 1,
-      lineStyle: LightweightCharts.LineStyle.Dashed,
-      axisLabelVisible: true,
-      title: 'BE',
+      price: m.breakeven, color: 'rgba(245,166,35,.7)', lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'BE',
     });
   }
   if (m.ppp > 0 && Math.abs(m.ppp - m.breakeven) > 100) {
     series.createPriceLine({
-      price: m.ppp,
-      color: 'rgba(56,189,248,.6)',
-      lineWidth: 1,
-      lineStyle: LightweightCharts.LineStyle.Dashed,
-      axisLabelVisible: true,
-      title: 'PPP',
+      price: m.ppp, color: 'rgba(56,189,248,.6)', lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'PPP',
     });
   }
 
-  // Fit all data
   chart.timeScale().fitContent();
 
-  // Responsive resize
   _charts.ro = new ResizeObserver(() => {
     if (container.clientWidth > 0) {
       chart.applyOptions({ width: container.clientWidth });
@@ -364,5 +429,6 @@ async function renderChartPrice(m) {
   _charts.priceSeries = series;
 }
 
-window.agregarAlerta = agregarAlerta;
-window.borrarAlerta  = borrarAlerta;
+window.agregarAlerta    = agregarAlerta;
+window.borrarAlerta     = borrarAlerta;
+window.setChartTimeframe = setChartTimeframe;

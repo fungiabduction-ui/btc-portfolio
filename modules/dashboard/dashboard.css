@@ -6,6 +6,23 @@
 .dash-stat:last-child { border-right: none; }
 .dash-stat-divider { display: none; }
 
+/* Timeframe selector */
+.tf-selector { display: flex; gap: 3px; }
+.tf-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.tf-btn.active { background: var(--gold); color: #000; border-color: var(--gold); font-weight: 700; }
+.tf-btn:hover:not(.active) { border-color: var(--gold); color: var(--gold); }
+
 /* Lightweight Charts container */
 #chart-price-lw {
   height: 320px;

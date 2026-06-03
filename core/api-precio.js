@@ -69,7 +69,7 @@ export async function fetchPrecio() {
   } catch(e) {}
 }
 
-const HISTORY_KEY = 'btc-history-v1';
+const HISTORY_KEY = 'btc-history-v2'; // v2 = 900 days
 const HISTORY_TTL = 3600000; // 1 hora en ms
 
 export async function getBtcHistory() {
@@ -78,7 +78,7 @@ export async function getBtcHistory() {
     if (cached && (Date.now() - cached.fetchedAt) < HISTORY_TTL) return cached.data;
   } catch {}
   try {
-    const r = await fetch('https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=365&interval=daily');
+    const r = await fetch('https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=900&interval=daily');
     const json = await r.json();
     const seen = new Set();
     const data = (json.prices || [])

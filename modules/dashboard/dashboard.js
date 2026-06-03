@@ -55,7 +55,7 @@ export function render() {
     CERRADO:'<span class="badge badge-red">○ CERR.</span>',
   };
 
-  // Panel Hero
+  // 1. Hero — 4 KPIs
   let html = `<div class="dash-hero">
     <div class="dash-hero-grid">
       <div class="dash-stat">
@@ -63,22 +63,29 @@ export function render() {
         <div class="dash-stat-value">${fu(m.portafolio)}</div>
         <div class="dash-stat-sub">BTC + USDT libre</div>
       </div>
-      <div class="dash-stat-divider"></div>
       <div class="dash-stat">
         <div class="dash-stat-label">₿ BTC Disponible</div>
         <div class="dash-stat-value green">${fbtc(m.btcDispTotal)}</div>
         <div class="dash-stat-sub">≈ ${fu(m.valorBtcHoy)}</div>
       </div>
+      <div class="dash-stat">
+        <div class="dash-stat-label">📈 PNL Realizado</div>
+        <div class="dash-stat-value" style="color:${m.gananciaTotal>=0?'var(--green)':'var(--red)'}">${fu(m.gananciaTotal)}</div>
+        <div class="dash-stat-sub">ganancias cobradas</div>
+      </div>
+      <div class="dash-stat">
+        <div class="dash-stat-label">💵 USDT Libre</div>
+        <div class="dash-stat-value" style="color:${m.usdtLibre>=0?'var(--green)':'var(--red)'}">${fu(m.usdtLibre)}</div>
+        <div class="dash-stat-sub">líquido disponible</div>
+      </div>
     </div>
   </div>`;
 
-  // On-Chain Panel
+  // 2. On-Chain (condicional)
   const d = window.ocGlobalData;
   if (d && d.valid) {
     const diffUsd = d.totalUSD - m.portafolio;
     const diffBtc = d.totalBTC - m.btcDispTotal;
-    const diffStables = d.stableUSD - m.usdtLibre;
-
     html += `<div class="dash-section">
       <div class="dash-section-title">🔎 Liquidez On-Chain</div>
       <div class="dash-metric-grid">
@@ -90,43 +97,20 @@ export function render() {
     </div>`;
   }
 
-  // Panel Métricas
+  // 3. Métricas — grilla con jerarquía (Breakeven y PPP span 2)
   html += `<div class="dash-section">
     <div class="dash-section-title">📊 Métricas del Portafolio</div>
     <div class="dash-metric-grid">
-      <div class="dash-metric"><div class="dash-metric-icon">₿</div><div class="dash-metric-label">BTC Disponible</div><div class="dash-metric-value">${fbtc(m.btcDispTotal)}</div></div>
-      <div class="dash-metric"><div class="dash-metric-icon">💵</div><div class="dash-metric-label">USDT Libre</div><div class="dash-metric-value" style="color:${m.usdtLibre>=0?'var(--green)':'var(--red)'}">${fu(m.usdtLibre)}</div></div>
-      <div class="dash-metric"><div class="dash-metric-icon">📈</div><div class="dash-metric-label">PNL Realizado</div><div class="dash-metric-value" style="color:${m.gananciaTotal>=0?'var(--green)':'var(--red)'}">${fu(m.gananciaTotal)}</div></div>
+      <div class="dash-metric" style="grid-column:span 2"><div class="dash-metric-icon">⚖️</div><div class="dash-metric-label">Breakeven</div><div class="dash-metric-value" style="color:var(--gold)">${fu(m.breakeven)}</div><div class="dash-metric-sub">precio al que la posición no pierde</div></div>
+      <div class="dash-metric" style="grid-column:span 2"><div class="dash-metric-icon">📊</div><div class="dash-metric-label">PPP Global</div><div class="dash-metric-value" style="color:var(--blue)">${fu(m.ppp)}</div><div class="dash-metric-sub">precio promedio ponderado de compra</div></div>
       <div class="dash-metric"><div class="dash-metric-icon">📉</div><div class="dash-metric-label">PNL Latente</div><div class="dash-metric-value" style="color:${m.pnlLatente>=0?'var(--green)':'var(--red)'}">${fu(m.pnlLatente)}</div></div>
-      <div class="dash-metric"><div class="dash-metric-icon">⚖️</div><div class="dash-metric-label">Breakeven</div><div class="dash-metric-value">${fu(m.breakeven)}</div></div>
-      <div class="dash-metric"><div class="dash-metric-icon">📊</div><div class="dash-metric-label">PPP Global</div><div class="dash-metric-value" style="color:var(--blue)">${fu(m.ppp)}</div></div>
       <div class="dash-metric"><div class="dash-metric-icon">🔄</div><div class="dash-metric-label">BTC Operado</div><div class="dash-metric-value">${fbtc(m.btcNetoTotal)}</div></div>
       <div class="dash-metric"><div class="dash-metric-icon">💸</div><div class="dash-metric-label">Fees Totales</div><div class="dash-metric-value">${fu(m.feesTotal)}</div></div>
       <div class="dash-metric"><div class="dash-metric-icon">🏦</div><div class="dash-metric-label">Dinero Extraído</div><div class="dash-metric-value" style="color:${m.retirosTotales>0?'var(--gold)':'var(--muted)'}">${fu(m.retirosTotales)}</div></div>
     </div>
   </div>`;
 
-  // Posición + Liquidez
-  html += `<div class="dash-section">
-    <div class="dash-section-title">📍 Posición & Liquidez</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
-      <div>
-        <div style="font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px">Posición Activa</div>
-        <div class="math-row"><span class="math-key">BTC disponible</span><span class="math-val">${fbtc(m.btcDispTotal)}</span></div>
-        <div class="math-row"><span class="math-key">Inversión activa</span><span class="math-val">${fu(m.invActivaTotal)}</span></div>
-        <div class="math-row"><span class="math-key">Breakeven</span><span class="math-val">${fu(m.breakeven)}</span></div>
-        <div class="math-row"><span class="math-key">PNL latente</span><span class="math-val" style="color:${m.pnlLatente>=0?'var(--green)':'var(--red)'}">${fu(m.pnlLatente)}</span></div>
-      </div>
-      <div>
-        <div style="font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px">Liquidez</div>
-        <div class="math-row"><span class="math-key">Ventas cobradas</span><span class="math-val">${fu(m.netoVentasTotal)}</span></div>
-        <div class="math-row"><span class="math-key">Reinversiones</span><span class="math-val">${fu(m.reinv)}</span></div>
-        <div class="math-row"><span class="math-key">USDT libre</span><span class="math-val green">${fu(m.usdtLibre)}</span></div>
-      </div>
-    </div>
-  </div>`;
-
-  // Chart
+  // 4. Gráfico BTC (arriba del fold — antes de las tablas)
   html += `<div class="chart-card">
     <div class="chart-title">
       <span>📊 BTC/USDT — Historial + Operaciones</span>
@@ -139,7 +123,7 @@ export function render() {
     <div class="dash-chart-wrap"><canvas id="chart-price" height="90"></canvas><div id="chart-tooltip" class="dash-tooltip"></div></div>
   </div>`;
 
-  // Tabla resumen lotes
+  // 5. Tabla resumen lotes
   html += `<div class="sec-head"><span>Lotes de Compra</span></div>
   <div class="table-wrap"><table>
     <thead><tr>
@@ -147,7 +131,6 @@ export function render() {
       <th>BTC Neto</th><th>BTC Disp.</th><th>Hoy Vale</th><th>PNL %</th><th>Estado</th>
     </tr></thead><tbody>`;
   m.lotes.forEach(l => {
-    const cls = l.pnlLote>=0?'pos':'neg';
     let pnlV = l.pnlLote;
     if (l.estado==='CERRADO') {
       const vl = m.ventas.filter(v=>v.loteId===l.id);
@@ -174,7 +157,7 @@ export function render() {
     <td class="${m.pnlLatPct>=0?'pos':'neg'}">${fpct(m.pnlLatPct)}</td><td>—</td>
   </tr></tfoot></table></div>`;
 
-  // Tabla resumen ventas
+  // 6. Tabla resumen ventas
   if (m.ventas.length) {
     html += `<div class="sec-head"><span>Ventas Realizadas</span></div>
     <div class="table-wrap"><table>
@@ -185,7 +168,7 @@ export function render() {
     m.ventas.forEach(v => {
       html += `<tr class="${v.descontado?'descontado':''}">
         <td class="mu" style="font-size:9px">${v.id}${v.descontado?' <span class="badge badge-gray" style="font-size:8px;margin-left:4px">DESC.</span>':''}</td>
-        <td><span class="lote-id">${v.loteId}</span></td>
+        <td><span class="lote-id">${v.loteId||'FIFO'}</span></td>
         <td>${d2s(v.fecha)}</td>
         <td class="mu">${fbtc(v.btcVendido)}</td>
         <td class="or">${fu(v.precioVenta)}</td>
@@ -202,28 +185,8 @@ export function render() {
       <td class="mu">${fu(m.costoVentasTotal)}</td>
       <td class="pos">+${fu(m.gananciaTotal)}</td>
       <td class="pos">${fpct(m.roiRealizado)}</td><td>—</td>
-  </tr></tfoot></table></div>`;
+    </tr></tfoot></table></div>`;
   }
-
-  // Tarjetas matemáticas movidas desde Proyecciones
-  html+=`<div class="math-grid">
-    <div class="math-card">
-      <div class="math-card-title">Posición Activa</div>
-      <div class="math-row"><span class="math-key">BTC disponible</span><span class="math-val">${fbtc(m.btcDispTotal)}</span></div>
-      <div class="math-row"><span class="math-key">Inversión activa</span><span class="math-val">${fu(m.invActivaTotal)}</span></div>
-      <div class="math-row"><span class="math-key">Breakeven</span><span class="math-val">${fu(m.breakeven)}</span></div>
-      <div class="math-row"><span class="math-key">PNL latente</span><span class="math-val ${m.pnlLatente>=0?'green':'red'}">${fu(m.pnlLatente)}</span></div>
-      <div class="math-row"><span class="math-key">PNL latente %</span><span class="math-val ${m.pnlLatPct>=0?'green':'red'}">${fpct(m.pnlLatPct)}</span></div>
-    </div>
-    <div class="math-card">
-      <div class="math-card-title">Liquidez</div>
-      <div class="math-row"><span class="math-key">Ventas cobradas</span><span class="math-val">${fu(m.netoVentasTotal)}</span></div>
-      <div class="math-row"><span class="math-key">Reinversiones</span><span class="math-val">${fu(m.reinv)}</span></div>
-      <div class="math-row"><span class="math-key">USDT libre</span><span class="math-val green">${fu(m.usdtLibre)}</span></div>
-      <div class="math-row"><span class="math-key">USDT → BTC ahora</span><span class="math-val blue">${fbtc(m.usdtLibre/(m.precio||1))}</span></div>
-      <div class="math-row"><span class="math-key">Portafolio total</span><span class="math-val gold">${fu(m.portafolio)}</span></div>
-    </div>
-  </div>`;
 
   el.innerHTML = html;
   renderChartPrice(m);

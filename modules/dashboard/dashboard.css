@@ -1,1 +1,7 @@
 /* dashboard module — module-specific styles */
+
+/* Hero 4 KPIs */
+.dash-hero-grid { grid-template-columns: repeat(4, 1fr); gap: 0; }
+.dash-stat { border-right: 1px solid var(--border); }
+.dash-stat:last-child { border-right: none; }
+.dash-stat-divider { display: none; }

@@ -39,32 +39,24 @@ function _checkAlertas(precioActual) {
 
 export async function fetchPrecio() {
   try {
-    const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true&include_market_cap=false');
-    const data = await r.json();
-    if (data?.bitcoin?.usd) {
+    const r = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT');
+    const t = await r.json();
+    if (t?.lastPrice) {
+      const precio = parseFloat(t.lastPrice);
       const d = getData() || emptyData();
       d.precioAnterior = d.precioActual;
-      d.precioActual   = data.bitcoin.usd;
-      d.precioChg24    = data.bitcoin.usd_24h_change || 0;
-      d.vol24          = data.bitcoin.usd_24h_vol || 0;
+      d.precioActual   = precio;
+      d.precioChg24    = parseFloat(t.priceChangePercent);
+      d.vol24          = parseFloat(t.quoteVolume);
+      d.precioHigh24   = parseFloat(t.highPrice);
+      d.precioLow24    = parseFloat(t.lowPrice);
       localStorage.setItem(SK, JSON.stringify({...d, updatedAt: new Date().toISOString()}));
       updHeader();
-      _checkAlertas(data.bitcoin.usd);
+      const hi = document.getElementById('hdr-high'); if (hi) hi.textContent = '$' + parseFloat(t.highPrice).toLocaleString();
+      const lo = document.getElementById('hdr-low');  if (lo) lo.textContent = '$' + parseFloat(t.lowPrice).toLocaleString();
+      const vo = document.getElementById('hdr-vol');  if (vo) vo.textContent = fbil(parseFloat(t.quoteVolume));
+      _checkAlertas(precio);
       window.dispatchEvent(new CustomEvent('precio:updated'));
-    }
-  } catch(e) {}
-
-  try {
-    const r2 = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin&order=market_cap_desc&per_page=1&page=1');
-    const data2 = await r2.json();
-    if (data2?.[0]) {
-      const d = getData() || emptyData();
-      d.precioHigh24 = data2[0].high_24h || 0;
-      d.precioLow24  = data2[0].low_24h || 0;
-      localStorage.setItem(SK, JSON.stringify({...d, updatedAt: new Date().toISOString()}));
-      document.getElementById('hdr-high').textContent = '$' + (data2[0].high_24h||0).toLocaleString();
-      document.getElementById('hdr-low').textContent  = '$' + (data2[0].low_24h||0).toLocaleString();
-      document.getElementById('hdr-vol').textContent  = fbil(data2[0].total_volume||0);
     }
   } catch(e) {}
 }
@@ -78,11 +70,11 @@ export async function getBtcHistory() {
     if (cached && (Date.now() - cached.fetchedAt) < HISTORY_TTL) return cached.data;
   } catch {}
   try {
-    const r = await fetch('https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=900&interval=daily');
+    const r = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000');
     const json = await r.json();
     const seen = new Set();
-    const data = (json.prices || [])
-      .map(([ts, price]) => ({ time: new Date(ts).toISOString().slice(0, 10), value: price }))
+    const data = (Array.isArray(json) ? json : [])
+      .map(c => ({ time: new Date(c[0]).toISOString().slice(0, 10), value: parseFloat(c[4]) }))
       .filter(p => { if (seen.has(p.time)) return false; seen.add(p.time); return true; });
     if (data.length > 0) {
       localStorage.setItem(HISTORY_KEY, JSON.stringify({ data, fetchedAt: Date.now() }));

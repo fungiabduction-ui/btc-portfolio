@@ -289,7 +289,7 @@ function renderChartPrice(m) {
           const d=ds._pt[el.index];
           tip.innerHTML=`<div class="dash-tooltip-title">${d.id}</div>
             <div class="dash-tooltip-row"><span class="dash-tooltip-key">Fecha</span><span class="dash-tooltip-val">${d2s(d.fecha)}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">Lote</span><span class="dash-tooltip-val">${d.loteId}</span></div>
+            <div class="dash-tooltip-row"><span class="dash-tooltip-key">Lote</span><span class="dash-tooltip-val">${d.loteId||'FIFO'}</span></div>
             <div class="dash-tooltip-row"><span class="dash-tooltip-key">BTC</span><span class="dash-tooltip-val" style="color:var(--red)">${fbtc(d.btcVendido)}</span></div>
             <div class="dash-tooltip-row"><span class="dash-tooltip-key">P. Venta</span><span class="dash-tooltip-val">${fu(d.precioVenta)}</span></div>
             <div class="dash-tooltip-row"><span class="dash-tooltip-key">Neto</span><span class="dash-tooltip-val">${fu(d.neto)}</span></div>

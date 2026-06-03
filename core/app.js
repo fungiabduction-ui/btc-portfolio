@@ -1,0 +1,214 @@
+import { getData, saveData } from './store.js';
+import { invalidateCache, getMetrics } from './engine.js';
+import { fetchPrecio, updHeader } from './api-precio.js';
+import { ghAutoPush, ghLoadConfig } from './api-github.js';
+import { sN, d2s } from './utils.js';
+
+import { init as dashInit, render as dashRender, destroy as dashDestroy } from '../modules/dashboard/dashboard.js';
+import { init as lotesInit, render as lotesRender, destroy as lotesDestroy } from '../modules/lotes/lotes.js';
+import { init as ventasInit, render as ventasRender, destroy as ventasDestroy } from '../modules/ventas/ventas.js';
+import { init as opsInit, render as opsRender, destroy as opsDestroy, fillSelectLotes, fillSelectVentas } from '../modules/operaciones/operaciones.js';
+import { init as retirosInit, render as retirosRender, destroy as retirosDestroy } from '../modules/retiros/retiros.js';
+import { init as analisisInit, render as analisisRender, destroy as analisisDestroy } from '../modules/analisis/analisis.js';
+import { init as onchainInit, render as onchainRender, destroy as onchainDestroy } from '../modules/onchain/onchain.js';
+import { init as syncInit, render as syncRender, destroy as syncDestroy } from '../modules/sync/sync.js';
+import { init as datosInit, render as datosRender, destroy as datosDestroy } from '../modules/datos/datos.js';
+
+const MODULES = {
+  dashboard:   { init: dashInit,    render: dashRender,    destroy: dashDestroy },
+  lotes:       { init: lotesInit,   render: lotesRender,   destroy: lotesDestroy },
+  ventas:      { init: ventasInit,  render: ventasRender,  destroy: ventasDestroy },
+  operaciones: { init: opsInit,     render: opsRender,     destroy: opsDestroy },
+  retiros:     { init: retirosInit, render: retirosRender, destroy: retirosDestroy },
+  analisis:    { init: analisisInit,render: analisisRender,destroy: analisisDestroy },
+  onchain:     { init: onchainInit, render: onchainRender, destroy: onchainDestroy },
+  sync:        { init: syncInit,    render: syncRender,    destroy: syncDestroy },
+  importar:    { init: datosInit,   render: datosRender,   destroy: datosDestroy },
+};
+
+const APP = { openModal, onDataChanged: notifyDataChanged, showTab };
+
+let _activeTab = 'dashboard';
+
+// ── Init ──────────────────────────────────────────────────────────────
+Object.entries(MODULES).forEach(([, m]) => m.init(APP));
+
+updHeader();
+MODULES.dashboard.render();
+fetchPrecio();
+setInterval(fetchPrecio, 60000);
+
+const last = localStorage.getItem('btc-gh-last');
+if (last) { const si = document.getElementById('gh-sync-info'); if (si) si.textContent = 'Último sync: '+last; }
+
+// ── Tab switching ─────────────────────────────────────────────────────
+export function showTab(name, btn) {
+  if (MODULES[_activeTab]?.destroy) MODULES[_activeTab].destroy();
+
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+
+  const panel = document.getElementById('tab-' + name);
+  if (panel) panel.classList.add('active');
+  if (btn) {
+    btn.classList.add('active');
+  } else {
+    const names = ['dashboard','lotes','ventas','operaciones','retiros','analisis','onchain','sync','importar'];
+    const idx = names.indexOf(name);
+    if (idx >= 0) document.querySelectorAll('.tab-btn')[idx]?.classList.add('active');
+  }
+
+  _activeTab = name;
+
+  if (name === 'operaciones') { fillSelectLotes(); fillSelectVentas(); }
+  if (name === 'retiros')     { fillSelectVentas(); }
+  if (name === 'sync')        ghLoadConfig();
+
+  if (MODULES[name]?.render) MODULES[name].render();
+}
+
+export function renderActiveTab() {
+  if (MODULES[_activeTab]?.render) MODULES[_activeTab].render();
+}
+
+// ── Data changed ──────────────────────────────────────────────────────
+export function notifyDataChanged() {
+  invalidateCache();
+  ghAutoPush();
+  updHeader();
+  renderActiveTab();
+}
+
+export function fillSelectsOperaciones() {
+  fillSelectLotes();
+  fillSelectVentas();
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────
+let _modalType = null, _modalId = null;
+
+function editLote(id) {
+  const d = getData(); const l = d.lotes.find(x => x.id===id); if (!l) return;
+  _modalType = 'lote'; _modalId = id;
+  document.getElementById('modal-title').textContent = '✏ Editar Lote '+id;
+  document.getElementById('modal-fields').innerHTML = `
+    <div class="form-group"><label>Fecha</label><input type="date" id="me-fecha" value="${l.fecha}"></div>
+    <div class="form-group"><label>Inversión USDT</label><input type="number" id="me-inv" value="${l.inversion}"></div>
+    <div class="form-group"><label>Precio Compra</label><input type="number" id="me-pc" value="${l.precioCompra}"></div>
+    <div class="form-group"><label>Fee USDT</label><input type="number" id="me-fee" value="${l.fee}"></div>
+    <div class="form-group"><label>BTC Neto</label><input type="number" id="me-btc" value="${l.btcNeto}" step="0.000001"></div>
+    <div class="form-group"><label>Exchange</label><input type="text" id="me-exch" value="${l.exchange||''}"></div>`;
+  document.getElementById('modal').classList.add('open');
+}
+
+function editVenta(id) {
+  const d = getData(); const v = d.ventas.find(x => x.id===id); if (!v) return;
+  _modalType = 'venta'; _modalId = id;
+  document.getElementById('modal-title').textContent = '✏ Editar Venta '+id;
+  document.getElementById('modal-fields').innerHTML = `
+    <div class="form-group"><label>Fecha</label><input type="date" id="me-fecha" value="${v.fecha}"></div>
+    <div class="form-group"><label>BTC Vendido</label><input type="number" id="me-btcv" value="${v.btcVendido}" step="0.000001"></div>
+    <div class="form-group"><label>Precio Venta</label><input type="number" id="me-pv" value="${v.precioVenta}"></div>
+    <div class="form-group"><label>Fee %</label><input type="number" id="me-feepct" value="${(v.feePct||0.00035)*100}" step="0.001"></div>`;
+  document.getElementById('modal').classList.add('open');
+}
+
+function saveModal() {
+  const d = getData(); if (!d) return;
+  if (_modalType === 'lote') {
+    const idx = d.lotes.findIndex(x => x.id===_modalId); if (idx<0) return;
+    const fecha = document.getElementById('me-fecha').value;
+    d.lotes[idx].fecha = fecha||d.lotes[idx].fecha;
+    d.lotes[idx].fechaDisplay = d2s(d.lotes[idx].fecha);
+    d.lotes[idx].inversion = parseFloat(document.getElementById('me-inv').value)||d.lotes[idx].inversion;
+    d.lotes[idx].precioCompra = parseFloat(document.getElementById('me-pc').value)||d.lotes[idx].precioCompra;
+    d.lotes[idx].fee = parseFloat(document.getElementById('me-fee').value)||d.lotes[idx].fee;
+    d.lotes[idx].btcNeto = parseFloat(document.getElementById('me-btc').value)||d.lotes[idx].btcNeto;
+    d.lotes[idx].invNeta = d.lotes[idx].inversion - d.lotes[idx].fee;
+    d.lotes[idx].exchange = document.getElementById('me-exch').value||d.lotes[idx].exchange;
+  } else if (_modalType === 'venta') {
+    const idx = d.ventas.findIndex(x => x.id===_modalId); if (idx<0) return;
+    const fecha = document.getElementById('me-fecha').value;
+    d.ventas[idx].fecha = fecha||d.ventas[idx].fecha;
+    d.ventas[idx].fechaDisplay = d2s(d.ventas[idx].fecha);
+    d.ventas[idx].btcVendido = parseFloat(document.getElementById('me-btcv').value)||d.ventas[idx].btcVendido;
+    d.ventas[idx].precioVenta = parseFloat(document.getElementById('me-pv').value)||d.ventas[idx].precioVenta;
+    d.ventas[idx].feePct = (parseFloat(document.getElementById('me-feepct').value)||0.035)/100;
+  }
+  saveData(d);
+  notifyDataChanged();
+  closeModal();
+  sN('Guardado', 'ok');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  _modalType = null; _modalId = null;
+}
+
+export function openModal(config) {
+  // Reserved for future module-driven modal calls
+}
+
+function delLote(id) {
+  if (!confirm(`¿Eliminar lote ${id}? También se eliminarán sus ventas.`)) return;
+  const d = getData();
+  d.lotes = d.lotes.filter(l => l.id!==id);
+  d.ventas = d.ventas.filter(v => v.loteId!==id);
+  saveData(d); notifyDataChanged(); fillSelectLotes(); sN(`Lote ${id} eliminado`, 'ok');
+}
+
+function delVenta(id) {
+  if (!confirm(`¿Eliminar venta ${id}?`)) return;
+  const d = getData();
+  d.ventas = d.ventas.filter(v => v.id!==id);
+  saveData(d); notifyDataChanged(); sN(`Venta ${id} eliminada`, 'ok');
+}
+
+function delRetiro(id) {
+  if (!confirm(`¿Eliminar retiro ${id}?`)) return;
+  const d = getData();
+  d.retiros = (d.retiros||[]).filter(r => r.id!==id);
+  saveData(d); notifyDataChanged(); sN(`Retiro ${id} eliminado`, 'ok');
+}
+
+function toggleDesc(tipo, id) {
+  const d = getData();
+  if (tipo==='lote')       { const l=d.lotes.find(x=>x.id===id);       if(l) l.descontado=!l.descontado; }
+  else if (tipo==='venta') { const v=d.ventas.find(x=>x.id===id);       if(v) v.descontado=!v.descontado; }
+  else                     { const r=(d.retiros||[]).find(x=>x.id===id); if(r) r.descontado=!r.descontado; }
+  saveData(d); notifyDataChanged();
+}
+
+// ── window globals (inline onclick handlers need these) ───────────────
+window.showTab    = showTab;
+window.saveModal  = saveModal;
+window.closeModal = closeModal;
+window.editLote   = editLote;
+window.editVenta  = editVenta;
+window.delLote    = delLote;
+window.delVenta   = delVenta;
+window.delRetiro  = delRetiro;
+window.toggleDesc = toggleDesc;
+
+// ── Cross-module event listeners ──────────────────────────────────────
+window.addEventListener('precio:updated', () => {
+  updHeader();
+  if (_activeTab === 'dashboard' || _activeTab === 'analisis') renderActiveTab();
+});
+
+// Scan on-chain completo — re-renderizar el tab activo si muestra datos on-chain
+// Si el usuario está en otra tab, window.ocGlobalData ya queda seteado para el próximo navigate
+window.addEventListener('onchain:updated', () => {
+  if (_activeTab === 'dashboard' || _activeTab === 'analisis') renderActiveTab();
+});
+
+window.addEventListener('data:loaded', () => {
+  invalidateCache();
+  renderActiveTab();
+  fillSelectsOperaciones();
+});
+
+document.getElementById('modal')?.addEventListener('click', e => {
+  if (e.target === document.getElementById('modal')) closeModal();
+});

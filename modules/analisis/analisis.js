@@ -1,0 +1,203 @@
+import { getMetrics } from '../../core/engine.js';
+import { fu, fbtc, fpct } from '../../core/utils.js';
+
+let _app = null;
+const _charts = {};
+
+export function init(app) { _app = app; }
+
+export function destroy() {
+  Object.values(_charts).forEach(c => { try { c.destroy(); } catch(e) {} });
+  Object.keys(_charts).forEach(k => delete _charts[k]);
+}
+
+export function render() {
+  const el = document.getElementById('analisis-content');
+  if (!el) return;
+  destroy();
+  const m = getMetrics();
+  if (!m) { el.innerHTML = '<p style="color:var(--muted);padding:40px;text-align:center">Sin datos.</p>'; return; }
+
+  // Allocation bars
+  const invTotal2 = m.invTotal || 1;
+  const dispPct  = (m.porEstado.DISPONIBLE / invTotal2 * 100).toFixed(1);
+  const parcPct  = (m.porEstado.PARCIAL    / invTotal2 * 100).toFixed(1);
+  const cerrPct  = (m.porEstado.CERRADO    / invTotal2 * 100).toFixed(1);
+  const btcAlloc  = (m.valorBtcHoy / (m.portafolio || 1) * 100).toFixed(1);
+  const usdtAlloc = (Math.max(0, m.usdtLibre) / (m.portafolio || 1) * 100).toFixed(1);
+
+  let html = `
+  <div class="math-grid">
+    <div class="math-card">
+      <div class="math-card-title">DCA Stats</div>
+      <div class="math-row"><span class="math-key">Nro. de compras</span><span class="math-val">${m.numCompras}</span></div>
+      <div class="math-row"><span class="math-key">Inversión prom. por compra</span><span class="math-val gold">${fu(m.dcaTotal)}</span></div>
+      <div class="math-row"><span class="math-key">PPP global</span><span class="math-val">${fu(m.ppp)}</span></div>
+      <div class="math-row"><span class="math-key">Breakeven activo</span><span class="math-val">${fu(m.breakeven)}</span></div>
+      <div class="math-row"><span class="math-key">Mejor lote (PNL)</span><span class="math-val green">${m.mejorLote?.id || '—'} ${fpct(m.mejorLote?.pnlLote)}</span></div>
+      <div class="math-row"><span class="math-key">Peor lote (PNL)</span><span class="math-val ${(m.peorLote?.pnlLote || 0) >= 0 ? 'green' : 'red'}">${m.peorLote?.id || '—'} ${fpct(m.peorLote?.pnlLote)}</span></div>
+    </div>
+    <div class="math-card">
+      <div class="math-card-title">Rentabilidad</div>
+      <div class="math-row"><span class="math-key">PNL realizado</span><span class="math-val green">+${fu(m.gananciaTotal)}</span></div>
+      <div class="math-row"><span class="math-key">ROI realizado</span><span class="math-val green">${fpct(m.roiRealizado)}</span></div>
+      <div class="math-row"><span class="math-key">PNL latente</span><span class="math-val ${m.pnlLatente >= 0 ? 'green' : 'red'}">${fu(m.pnlLatente)}</span></div>
+      <div class="math-row"><span class="math-key">PNL latente %</span><span class="math-val ${m.pnlLatPct >= 0 ? 'green' : 'red'}">${fpct(m.pnlLatPct)}</span></div>
+      <div class="math-row"><span class="math-key">Ventas realizadas</span><span class="math-val">${m.ventasActivas.length}</span></div>
+      <div class="math-row"><span class="math-key">Días prom. en posición</span><span class="math-val">${m.diasProm.toFixed(0)}d</span></div>
+    </div>
+    <div class="math-card">
+      <div class="math-card-title">Liquidez</div>
+      <div class="math-row"><span class="math-key">Ventas cobradas</span><span class="math-val">${fu(m.netoVentasTotal)}</span></div>
+      <div class="math-row"><span class="math-key">Reinversiones</span><span class="math-val">${fu(m.reinv)}</span></div>
+      <div class="math-row"><span class="math-key">USDT libre</span><span class="math-val green">${fu(m.usdtLibre)}</span></div>
+      <div class="math-row"><span class="math-key">Equiv. BTC a precio actual</span><span class="math-val blue">${fbtc(m.usdtLibre / (m.precio || 1))}</span></div>
+      <div class="math-row"><span class="math-key">Fees totales pagados</span><span class="math-val">${fu(m.feesTotal)}</span></div>
+      <div class="math-row"><span class="math-key">Portafolio total</span><span class="math-val gold">${fu(m.portafolio)}</span></div>
+    </div>
+    </div>
+  </div>`;
+
+  const d = window.ocGlobalData;
+  if (d && d.valid) {
+    const diffUsd    = d.totalUSD - m.portafolio;
+    const diffBtc    = d.totalBTC - m.btcDispTotal;
+    const diffStables = d.stableUSD - m.usdtLibre;
+
+    html += `<div class="sec-head"><span>🔎 Comparativa On-Chain vs Local</span></div>
+    <div class="oc-kpi-row" style="margin-bottom:24px">
+      <div class="oc-kpi gold">
+        <div class="oc-kpi-label">💰 Portfolio Total</div>
+        <div class="oc-kpi-value" style="color:var(--gold)">${fu(d.totalUSD)}</div>
+        <div class="oc-kpi-sub" style="color:${diffUsd >= 0 ? 'var(--green)' : 'var(--red)'}">Δ ${diffUsd >= 0 ? '+' : ''}${diffUsd.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2})} USD</div>
+      </div>
+      <div class="oc-kpi blue">
+        <div class="oc-kpi-label">🏦 Stablecoins</div>
+        <div class="oc-kpi-value" style="color:var(--blue)">${fu(d.stableUSD)}</div>
+        <div class="oc-kpi-sub" style="color:${diffStables >= 0 ? 'var(--green)' : 'var(--red)'}">Δ ${diffStables >= 0 ? '+' : ''}${diffStables.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2})} USD</div>
+      </div>
+      <div class="oc-kpi green">
+        <div class="oc-kpi-label">₿ BTC Total</div>
+        <div class="oc-kpi-value" style="color:var(--green)">${d.totalBTC.toFixed(8)} ₿</div>
+        <div class="oc-kpi-sub" style="color:${diffBtc >= 0 ? 'var(--green)' : 'var(--red)'}">Δ ${diffBtc >= 0 ? '+' : ''}${diffBtc.toFixed(8)} ₿</div>
+      </div>
+      <div class="oc-kpi purple">
+        <div class="oc-kpi-label">🔗 Txs Auditadas</div>
+        <div class="oc-kpi-value" style="color:var(--purple)">${d.totalTxs.toLocaleString()}</div>
+        <div class="oc-kpi-sub">${d.wallets} wallet(s) registradas</div>
+      </div>
+    </div>`;
+  } else {
+    html += `<div class="sec-head"><span>🔎 Comparativa On-Chain vs Local</span></div>
+    <div style="margin-bottom:24px;background:var(--card);border:1px dashed var(--border);border-radius:var(--radius);padding:18px;text-align:center;color:var(--muted);font-size:11px">
+      <i>⏳ Consultando en la Blockchain... u operando fuera de línea.</i>
+    </div>`;
+  }
+
+  html += `<div class="sec-head"><span>Allocation del Portafolio</span></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px">
+    <div class="math-card">
+      <div class="math-card-title" style="margin-bottom:14px">Por tipo de activo</div>
+      <div class="alloc-bar-wrap">
+        <div class="alloc-label"><span>₿ BTC</span><span class="or">${btcAlloc}%</span></div>
+        <div class="alloc-bar"><div class="alloc-fill" style="width:${btcAlloc}%;background:var(--gold)"></div></div>
+      </div>
+      <div class="alloc-bar-wrap" style="margin-top:10px">
+        <div class="alloc-label"><span>💵 USDT libre</span><span class="gr">${usdtAlloc}%</span></div>
+        <div class="alloc-bar"><div class="alloc-fill" style="width:${usdtAlloc}%;background:var(--green)"></div></div>
+      </div>
+    </div>
+    <div class="math-card">
+      <div class="math-card-title" style="margin-bottom:14px">Lotes por estado</div>
+      <div class="alloc-bar-wrap">
+        <div class="alloc-label"><span>● Disponibles</span><span class="gr">${dispPct}%</span></div>
+        <div class="alloc-bar"><div class="alloc-fill" style="width:${dispPct}%;background:var(--green)"></div></div>
+      </div>
+      <div class="alloc-bar-wrap" style="margin-top:10px">
+        <div class="alloc-label"><span>◑ Parciales</span><span class="or">${parcPct}%</span></div>
+        <div class="alloc-bar"><div class="alloc-fill" style="width:${parcPct}%;background:var(--gold)"></div></div>
+      </div>
+      <div class="alloc-bar-wrap" style="margin-top:10px">
+        <div class="alloc-label"><span>○ Cerrados</span><span class="mu">${cerrPct}%</span></div>
+        <div class="alloc-bar"><div class="alloc-fill" style="width:${cerrPct}%;background:var(--muted)"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-head"><span>PNL por lote</span></div>
+  <div class="chart-card">
+    <canvas id="chart-pnl" height="80"></canvas>
+  </div>
+
+  <div class="sec-head"><span>Proyección de portafolio</span></div>
+  <div class="chart-card">
+    <canvas id="chart-proy" height="80"></canvas>
+  </div>`;
+
+  el.innerHTML = html;
+
+  // Chart PNL por lote
+  const lotesData = m.lotesActivos.slice(0, 12);
+  _charts.pnl = new Chart(document.getElementById('chart-pnl').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: lotesData.map(l => l.id),
+      datasets: [{
+        label: 'PNL %',
+        data: lotesData.map(l => parseFloat((l.pnlLote * 100).toFixed(2))),
+        backgroundColor: lotesData.map(l => l.pnlLote >= 0 ? 'rgba(0,229,160,.7)' : 'rgba(255,77,109,.7)'),
+        borderColor: lotesData.map(l => l.pnlLote >= 0 ? '#00e5a0' : '#ff4d6d'),
+        borderWidth: 1, borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: '#0d1e2d', borderColor: '#1a3a52', borderWidth: 1, titleColor: '#f5a623', bodyColor: '#e2f0fa' }
+      },
+      scales: {
+        x: { ticks: { color: '#6b8fa8', font: { size: 10 } }, grid: { display: false } },
+        y: {
+          ticks: { color: '#6b8fa8', callback: v => v + '%', font: { size: 10 } },
+          grid: { color: 'rgba(26,58,82,.3)' },
+          title: { display: true, text: 'PNL %', color: '#6b8fa8', font: { size: 9 } }
+        },
+      }
+    }
+  });
+
+  // Chart proyección de portafolio
+  _charts.proy = new Chart(document.getElementById('chart-proy').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: m.proyecciones.map(p => '$' + p.precio.toLocaleString()),
+      datasets: [
+        {
+          label: 'Portafolio Total',
+          data: m.proyecciones.map(p => p.portafolio),
+          borderColor: '#f5a623', backgroundColor: 'rgba(245,166,35,.1)', fill: true, tension: .3, pointRadius: 4, borderWidth: 2
+        },
+        {
+          label: 'Solo BTC',
+          data: m.proyecciones.map(p => p.valorBtc),
+          borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,.06)', fill: true, tension: .3, pointRadius: 4, borderWidth: 1, borderDash: [4, 4]
+        },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { labels: { color: '#6b8fa8', font: { size: 10 } } },
+        tooltip: {
+          backgroundColor: '#0d1e2d', borderColor: '#1a3a52', borderWidth: 1, titleColor: '#f5a623', bodyColor: '#e2f0fa',
+          callbacks: { label: ctx => '  ' + ctx.dataset.label + ': $' + ctx.parsed.y.toLocaleString() }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#6b8fa8', maxRotation: 30, font: { size: 9 } }, grid: { color: 'rgba(26,58,82,.3)' } },
+        y: { ticks: { color: '#6b8fa8', callback: v => '$' + v.toLocaleString(), font: { size: 9 } }, grid: { color: 'rgba(26,58,82,.3)' } },
+      }
+    }
+  });
+}

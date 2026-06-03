@@ -1,0 +1,47 @@
+/* operaciones module */
+
+.fifo-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin-top: 6px;
+}
+.fifo-preview-table th {
+  background: var(--bg3);
+  color: var(--muted);
+  padding: 5px 8px;
+  text-align: left;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  font-size: 9px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+.fifo-preview-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid rgba(26,58,82,.3);
+  font-family: var(--font);
+}
+.fifo-preview-table tfoot .fifo-total-row td {
+  background: var(--bg3);
+  font-weight: 700;
+  border-top: 1px solid var(--border);
+  border-bottom: none;
+}
+
+.modo-toggle {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.modo-opt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text);
+}
+.modo-opt input[type="radio"] {
+  accent-color: var(--gold);
+}

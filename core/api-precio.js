@@ -37,28 +37,73 @@ function _checkAlertas(precioActual) {
   }
 }
 
+// ── Shared update logic ───────────────────────────────────────────────
+function _applyTicker(precio, chg24, vol, high, low) {
+  const d = getData() || emptyData();
+  d.precioAnterior = d.precioActual;
+  d.precioActual   = precio;
+  d.precioChg24    = chg24;
+  d.vol24          = vol;
+  d.precioHigh24   = high;
+  d.precioLow24    = low;
+  localStorage.setItem(SK, JSON.stringify({...d, updatedAt: new Date().toISOString()}));
+  updHeader();
+  const hi = document.getElementById('hdr-high'); if (hi) hi.textContent = '$' + high.toLocaleString();
+  const lo = document.getElementById('hdr-low');  if (lo) lo.textContent = '$' + low.toLocaleString();
+  const vo = document.getElementById('hdr-vol');  if (vo) vo.textContent = fbil(vol);
+  _checkAlertas(precio);
+  window.dispatchEvent(new CustomEvent('precio:updated'));
+}
+
+// ── REST fallback (llamado una sola vez al inicio) ────────────────────
 export async function fetchPrecio() {
   try {
     const r = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT');
     const t = await r.json();
     if (t?.lastPrice) {
-      const precio = parseFloat(t.lastPrice);
-      const d = getData() || emptyData();
-      d.precioAnterior = d.precioActual;
-      d.precioActual   = precio;
-      d.precioChg24    = parseFloat(t.priceChangePercent);
-      d.vol24          = parseFloat(t.quoteVolume);
-      d.precioHigh24   = parseFloat(t.highPrice);
-      d.precioLow24    = parseFloat(t.lowPrice);
-      localStorage.setItem(SK, JSON.stringify({...d, updatedAt: new Date().toISOString()}));
-      updHeader();
-      const hi = document.getElementById('hdr-high'); if (hi) hi.textContent = '$' + parseFloat(t.highPrice).toLocaleString();
-      const lo = document.getElementById('hdr-low');  if (lo) lo.textContent = '$' + parseFloat(t.lowPrice).toLocaleString();
-      const vo = document.getElementById('hdr-vol');  if (vo) vo.textContent = fbil(parseFloat(t.quoteVolume));
-      _checkAlertas(precio);
-      window.dispatchEvent(new CustomEvent('precio:updated'));
+      _applyTicker(
+        parseFloat(t.lastPrice),
+        parseFloat(t.priceChangePercent),
+        parseFloat(t.quoteVolume),
+        parseFloat(t.highPrice),
+        parseFloat(t.lowPrice),
+      );
     }
   } catch(e) {}
+}
+
+// ── WebSocket tiempo real ─────────────────────────────────────────────
+let _ws = null;
+let _wsTick = 0;
+
+function _connectWS() {
+  if (_ws && _ws.readyState < 2) return; // already open or connecting
+  _ws = new WebSocket('wss://stream.binance.com:9443/ws/btcusdt@ticker');
+
+  _ws.onmessage = (e) => {
+    const now = Date.now();
+    if (now - _wsTick < 1000) return; // throttle: 1 update/seg max
+    _wsTick = now;
+    try {
+      const t = JSON.parse(e.data);
+      _applyTicker(
+        parseFloat(t.c),  // last price
+        parseFloat(t.P),  // price change %
+        parseFloat(t.q),  // quote volume
+        parseFloat(t.h),  // 24h high
+        parseFloat(t.l),  // 24h low
+      );
+    } catch {}
+  };
+
+  _ws.onclose  = () => setTimeout(_connectWS, 5000); // reconectar en 5s
+  _ws.onerror  = () => { try { _ws.close(); } catch {} };
+}
+
+// fetch REST inmediato → luego conecta WS para tiempo real
+export async function initPrecioWS() {
+  await fetchPrecio();   // datos inmediatos al cargar
+  _connectWS();          // luego WS toma el relevo
 }
 
 const HISTORY_KEY = 'btc-history-v2'; // v2 = 900 days

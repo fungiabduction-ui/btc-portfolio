@@ -1,6 +1,6 @@
 import { getData, saveData } from './store.js';
 import { invalidateCache, getMetrics } from './engine.js';
-import { fetchPrecio, updHeader } from './api-precio.js';
+import { fetchPrecio, updHeader, initPrecioWS } from './api-precio.js';
 import { ghAutoPush, ghLoadConfig } from './api-github.js';
 import { sN, d2s } from './utils.js';
 
@@ -38,8 +38,7 @@ Object.entries(MODULES).forEach(([, m]) => m.init(APP));
 
 updHeader();
 MODULES.dashboard.render();
-fetchPrecio();
-setInterval(fetchPrecio, 60000);
+initPrecioWS();  // REST inmediato + WebSocket tiempo real (auto-reconecta)
 
 const last = localStorage.getItem('btc-gh-last');
 if (last) { const si = document.getElementById('gh-sync-info'); if (si) si.textContent = 'Último sync: '+last; }

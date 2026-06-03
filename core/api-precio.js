@@ -84,7 +84,9 @@ export async function getBtcHistory() {
       time: new Date(ts).toISOString().slice(0, 10),
       value: price,
     }));
-    localStorage.setItem(HISTORY_KEY, JSON.stringify({ data, fetchedAt: Date.now() }));
+    if (data.length > 0) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify({ data, fetchedAt: Date.now() }));
+    }
     return data;
   } catch {
     return [];

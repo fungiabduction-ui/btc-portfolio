@@ -5,17 +5,6 @@ import { getAlertas, saveAlertas, getBtcHistory } from '../../core/api-precio.js
 let _app = null;
 const _charts = {};
 
-function _onPrecioUpdated() {
-  if (!_charts.price || !_charts.priceSeries) return;
-  const stored = localStorage.getItem('btc-motor-v5');
-  if (!stored) return;
-  try {
-    const d = JSON.parse(stored);
-    if (!d?.precioActual) return;
-    const today = new Date().toISOString().slice(0, 10);
-    _charts.priceSeries.update({ time: today, value: d.precioActual });
-  } catch {}
-}
 
 const PH = [
   {l:'Ene 24',y:39500},{l:'Feb 24',y:47000},{l:'Mar 24',y:63800},{l:'Abr 24',y:63000},
@@ -36,17 +25,20 @@ function fIdx(fecha) {
 export function init(app) {
   _app = app;
   window.addEventListener('alertas:updated', renderAlertas);
-  window.addEventListener('precio:updated', _onPrecioUpdated);
 }
 
 export function destroy() {
   window.removeEventListener('alertas:updated', renderAlertas);
-  window.removeEventListener('precio:updated', _onPrecioUpdated);
   if (_charts.price) {
     try { _charts.price.remove(); } catch(e) {}
     delete _charts.price;
   }
+  if (_charts.ro) {
+    try { _charts.ro.disconnect(); } catch(e) {}
+    delete _charts.ro;
+  }
   if (_charts.priceSeries) delete _charts.priceSeries;
+  delete _charts._building;
 }
 
 export function render() {
@@ -253,21 +245,30 @@ function borrarAlerta(idx) {
 }
 
 async function renderChartPrice(m) {
+  if (_charts._building) return;
+  _charts._building = true;
   const container = document.getElementById('chart-price-lw');
-  if (!container) return;
+  if (!container) { _charts._building = false; return; }
 
   const history = await getBtcHistory();
   if (!history.length) {
     container.innerHTML = '<p style="color:var(--muted);font-size:11px;padding:20px;text-align:center">Sin datos históricos — verificar conexión</p>';
+    _charts._building = false;
     return;
   }
 
   // Override último punto con precio actual
   const today = new Date().toISOString().slice(0, 10);
   const data = history.map(p => ({ ...p }));
-  const todayIdx = data.findIndex(p => p.time >= today);
-  if (todayIdx >= 0) data[todayIdx] = { time: today, value: m.precio };
-  else data.push({ time: today, value: m.precio });
+  const todayIdx = data.findIndex(p => p.time === today);
+  if (todayIdx >= 0) {
+    data[todayIdx] = { time: today, value: m.precio };
+  } else {
+    // Remove any future-dated candles beyond today and append today
+    const futureIdx = data.findIndex(p => p.time > today);
+    if (futureIdx >= 0) data.splice(futureIdx);
+    data.push({ time: today, value: m.precio });
+  }
 
   const chart = LightweightCharts.createChart(container, {
     layout: {
@@ -350,11 +351,12 @@ async function renderChartPrice(m) {
   chart.timeScale().fitContent();
 
   // Responsive resize
-  const ro = new ResizeObserver(() => {
+  _charts.ro = new ResizeObserver(() => {
     if (container.clientWidth > 0) chart.applyOptions({ width: container.clientWidth });
   });
-  ro.observe(container);
+  _charts.ro.observe(container);
 
+  _charts._building = false;
   _charts.price = chart;
   _charts.priceSeries = series;
 }

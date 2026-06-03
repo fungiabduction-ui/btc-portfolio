@@ -22,8 +22,11 @@ const MODULES = {
   retiros:     { init: retirosInit, render: retirosRender, destroy: retirosDestroy },
   analisis:    { init: analisisInit,render: analisisRender,destroy: analisisDestroy },
   onchain:     { init: onchainInit, render: onchainRender, destroy: onchainDestroy },
-  sync:        { init: syncInit,    render: syncRender,    destroy: syncDestroy },
-  importar:    { init: datosInit,   render: datosRender,   destroy: datosDestroy },
+  config: {
+    init:    (app) => { syncInit(app); datosInit(app); },
+    render:  ()    => { syncRender(); datosRender(); },
+    destroy: ()    => { syncDestroy(); datosDestroy(); },
+  },
 };
 
 const APP = { openModal, onDataChanged: notifyDataChanged, showTab };
@@ -53,7 +56,7 @@ export function showTab(name, btn) {
   if (btn) {
     btn.classList.add('active');
   } else {
-    const names = ['dashboard','lotes','ventas','operaciones','retiros','analisis','onchain','sync','importar'];
+    const names = ['dashboard','lotes','ventas','operaciones','retiros','analisis','onchain','config'];
     const idx = names.indexOf(name);
     if (idx >= 0) document.querySelectorAll('.tab-btn')[idx]?.classList.add('active');
   }
@@ -62,7 +65,7 @@ export function showTab(name, btn) {
 
   if (name === 'operaciones') { fillSelectLotes(); fillSelectVentas(); }
   if (name === 'retiros')     { fillSelectVentas(); }
-  if (name === 'sync')        ghLoadConfig();
+  if (name === 'config')      ghLoadConfig();
 
   if (MODULES[name]?.render) MODULES[name].render();
 }
@@ -180,6 +183,24 @@ function toggleDesc(tipo, id) {
   saveData(d); notifyDataChanged();
 }
 
+function hardReset() {
+  if (!confirm(
+    '⚠️  HARD RESET\n\n' +
+    'Esta acción eliminará ABSOLUTAMENTE TODO:\n\n' +
+    '  • Lotes de compra\n' +
+    '  • Ventas\n' +
+    '  • Retiros\n' +
+    '  • Wallets on-chain\n' +
+    '  • Configuración de GitHub\n' +
+    '  • Alertas de precio\n' +
+    '  • Historial de precio (caché)\n\n' +
+    '¿Confirmar borrado total?'
+  )) return;
+  if (!confirm('🔴 CONFIRMACIÓN FINAL\n\nEsta acción NO tiene vuelta atrás.\n¿Eliminar todo?')) return;
+  localStorage.clear();
+  location.reload();
+}
+
 // ── window globals (inline onclick handlers need these) ───────────────
 window.showTab    = showTab;
 window.saveModal  = saveModal;
@@ -190,6 +211,7 @@ window.delLote    = delLote;
 window.delVenta   = delVenta;
 window.delRetiro  = delRetiro;
 window.toggleDesc = toggleDesc;
+window.hardReset  = hardReset;
 
 // ── Cross-module event listeners ──────────────────────────────────────
 window.addEventListener('precio:updated', () => {

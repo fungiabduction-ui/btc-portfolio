@@ -63,7 +63,7 @@
     </div>
     <div class="hdr-right">
       <span id="hdr-update" style="font-size:9px;color:var(--muted2)"></span>
-      <button class="hdr-btn" onclick="showTab('sync',null)">☁ Sync</button>
+      <button class="hdr-btn" onclick="showTab('config',null)">⚙️ Config</button>
     </div>
   </div>
 </header>
@@ -78,8 +78,7 @@
     <button class="tab-btn" onclick="showTab('retiros',this)">💸 Retiros</button>
     <button class="tab-btn" onclick="showTab('analisis',this)">📈 Análisis</button>
     <button class="tab-btn" onclick="showTab('onchain',this)">🔎 On-Chain</button>
-    <button class="tab-btn" onclick="showTab('sync',this)">☁ Sync</button>
-    <button class="tab-btn" onclick="showTab('importar',this)">📥 Datos</button>
+    <button class="tab-btn" onclick="showTab('config',this)">⚙️ Config</button>
   </div>
 </div>
 
@@ -241,8 +240,10 @@
 
 </div>
 
-<!-- SYNC GITHUB -->
-<div class="panel" id="tab-sync">
+<!-- CONFIG (Sync + Datos + Hard Reset) -->
+<div class="panel" id="tab-config">
+
+  <!-- ── SYNC ── -->
   <div class="sec-head"><span>☁ GitHub Sync</span></div>
   <div class="gh-card">
     <p style="color:var(--muted);font-size:11px;margin-bottom:14px;line-height:1.8">Guardá y sincronizá tus datos en GitHub.<br>El token se guarda solo en este dispositivo (localStorage), nunca sale del browser.</p>
@@ -276,10 +277,8 @@
     <div id="gh-backup-status" style="font-size:10px;margin-top:8px;display:none"></div>
     <div id="gh-backup-list" style="margin-top:10px"></div>
   </div>
-</div>
 
-<!-- IMPORTAR / DATOS -->
-<div class="panel" id="tab-importar">
+  <!-- ── DATOS ── -->
   <div class="sec-head"><span>📂 Importar desde Excel</span></div>
   <div class="gh-card">
     <p style="color:var(--muted);font-size:11px;margin-bottom:14px;line-height:1.8">
@@ -292,10 +291,6 @@
     </div>
     <input type="file" id="xlsx-input" accept=".xlsx" style="display:none" onchange="importarXlsx(this)">
     <div id="xlsx-status" style="font-size:11px;color:var(--muted);margin-top:10px"></div>
-    <div style="height:1px;background:var(--border);margin:14px 0"></div>
-    <div class="btn-row">
-      <button class="btn btn-danger" onclick="borrarTodo()">🗑 Borrar todos los datos</button>
-    </div>
   </div>
 
   <div class="sec-head"><span>💰 Precio BTC Manual</span></div>
@@ -308,12 +303,15 @@
     </div>
   </div>
 
-  <div class="sec-head"><span>⬇ Exportar datos</span></div>
+  <div class="sec-head"><span>⬇ Exportar / Importar JSON</span></div>
   <div class="gh-card">
     <div class="btn-row">
       <button class="btn btn-outline" onclick="exportarJSON()">⬇ Descargar JSON</button>
       <button class="btn btn-outline" style="border-color:var(--green);color:var(--green)" onclick="exportarExcel()">📊 Descargar Excel</button>
+      <button class="btn btn-blue" onclick="document.getElementById('json-input').click()">⬆ Importar JSON</button>
+      <input type="file" id="json-input" accept=".json" style="display:none" onchange="importarJSON(this)">
     </div>
+    <div id="json-status" style="margin-top:10px;font-size:11px;display:none"></div>
   </div>
 
   <div class="sec-head"><span>📊 Reporte de Ganancias Realizadas</span></div>
@@ -342,15 +340,19 @@
     <div id="alertas-list"></div>
   </div>
 
-  <div class="sec-head"><span>⬆ Importar JSON</span></div>
-  <div class="gh-card">
-    <p style="color:var(--muted);font-size:11px;margin-bottom:12px;line-height:1.7">Cargá un backup <code>.json</code> exportado previamente. Reemplaza todos los datos actuales.</p>
-    <div class="btn-row">
-      <button class="btn btn-blue" onclick="document.getElementById('json-input').click()">⬆ Importar JSON</button>
-      <input type="file" id="json-input" accept=".json" style="display:none" onchange="importarJSON(this)">
-    </div>
-    <div id="json-status" style="margin-top:10px;font-size:11px;display:none"></div>
+  <!-- ── ZONA DE PELIGRO ── -->
+  <div class="sec-head" style="margin-top:16px"><span>⚠️ Zona de Peligro</span></div>
+  <div style="background:rgba(255,77,109,.05);border:1px solid rgba(255,77,109,.25);border-radius:var(--radius);padding:20px 24px;margin-bottom:40px">
+    <p style="color:var(--muted);font-size:11px;margin-bottom:6px;font-weight:600;color:var(--red)">HARD RESET — Eliminar absolutamente todo</p>
+    <p style="color:var(--muted);font-size:11px;margin-bottom:18px;line-height:1.8">
+      Borra todos los lotes, ventas, retiros, wallets on-chain, configuración de GitHub, alertas y caché de precio.<br>
+      El sistema vuelve al estado inicial. <strong style="color:var(--red)">Esta acción no tiene vuelta atrás.</strong>
+    </p>
+    <button class="btn btn-danger" onclick="hardReset()" style="font-size:12px;font-weight:700;padding:10px 22px;border-width:2px">
+      🔴 HARD RESET
+    </button>
   </div>
+
 </div>
 
 <!-- ON-CHAIN PANEL -->

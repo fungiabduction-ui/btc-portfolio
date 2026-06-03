@@ -279,7 +279,7 @@ async function renderChartPrice(m) {
       vertLines: { color: 'rgba(26,58,82,.3)' },
       horzLines: { color: 'rgba(26,58,82,.3)' },
     },
-    rightPriceScale: { borderColor: '#1a3a52' },
+    rightPriceScale: { borderColor: '#1a3a52', scaleMargins: { top: 0.1, bottom: 0.05 } },
     timeScale: { borderColor: '#1a3a52', timeVisible: false },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
     handleScroll: true,
@@ -352,7 +352,10 @@ async function renderChartPrice(m) {
 
   // Responsive resize
   _charts.ro = new ResizeObserver(() => {
-    if (container.clientWidth > 0) chart.applyOptions({ width: container.clientWidth });
+    if (container.clientWidth > 0) {
+      chart.applyOptions({ width: container.clientWidth });
+      chart.timeScale().fitContent();
+    }
   });
   _charts.ro.observe(container);
 

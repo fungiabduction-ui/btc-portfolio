@@ -48,6 +48,21 @@ tbody tr.lote-row--disp td:first-child { border-left: 2px solid rgba(0,229,160,.
 tbody tr.lote-row--parc td { background: rgba(245,166,35,.02); }
 tbody tr.lote-row--parc td:first-child { border-left: 2px solid rgba(245,166,35,.4); background: rgba(245,166,35,.025); }
 
+/* Tabla sin scrollbar en pantallas anchas */
+#lotes-content .table-wrap table { min-width: 100%; }
+
+/* Summary bar con botón edit */
+.lotes-summary { grid-template-columns: repeat(3, 1fr) auto; }
+.lotes-summary-actions { display: flex; align-items: center; justify-content: flex-end; }
+
+/* Columna de acciones — oculta por defecto */
+#lotes-content .table-wrap table th:last-child,
+#lotes-content .table-wrap table td:last-child { display: none; }
+
+/* Visible solo en modo edición */
+#lotes-content.edit-mode .table-wrap table th:last-child,
+#lotes-content.edit-mode .table-wrap table td:last-child { display: table-cell; }
+
 /* Age badge */
 .edad-badge {
   display: inline-block;

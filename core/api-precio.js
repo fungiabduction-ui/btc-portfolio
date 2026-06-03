@@ -80,10 +80,10 @@ export async function getBtcHistory() {
   try {
     const r = await fetch('https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=365&interval=daily');
     const json = await r.json();
-    const data = (json.prices || []).map(([ts, price]) => ({
-      time: new Date(ts).toISOString().slice(0, 10),
-      value: price,
-    }));
+    const seen = new Set();
+    const data = (json.prices || [])
+      .map(([ts, price]) => ({ time: new Date(ts).toISOString().slice(0, 10), value: price }))
+      .filter(p => { if (seen.has(p.time)) return false; seen.add(p.time); return true; });
     if (data.length > 0) {
       localStorage.setItem(HISTORY_KEY, JSON.stringify({ data, fetchedAt: Date.now() }));
     }

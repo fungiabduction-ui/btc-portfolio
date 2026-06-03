@@ -5,6 +5,14 @@ let _app = null;
 export function init(app) { _app = app; }
 export function destroy() {}
 
+window.toggleLotesEdit = function() {
+  const el = document.getElementById('lotes-content');
+  if (!el) return;
+  el.classList.toggle('edit-mode');
+  const btn = document.getElementById('lotes-edit-btn');
+  if (btn) btn.textContent = el.classList.contains('edit-mode') ? '✕ Cerrar' : '✏ Editar';
+};
+
 function ageBadge(fechaStr) {
   const dias = Math.floor((Date.now() - new Date(fechaStr)) / 86400000);
   const cls = dias < 90 ? 'edad-badge--new' : dias < 365 ? 'edad-badge--mid' : 'edad-badge--old';
@@ -38,6 +46,9 @@ export function render() {
     <div class="lotes-summary-item">
       <div class="lotes-summary-label">📈 PNL Latente</div>
       <div class="lotes-summary-value" style="color:${pnlColor}">${fpct(m.pnlLatPct)}</div>
+    </div>
+    <div class="lotes-summary-actions">
+      <button class="btn btn-outline" id="lotes-edit-btn" onclick="toggleLotesEdit()" style="font-size:10px;padding:6px 12px">✏ Editar</button>
     </div>
   </div>
   <div class="sec-head"><span>Tabla Completa de Lotes (${m.lotes.length})</span></div>

@@ -7,6 +7,106 @@ const _charts = {};
 let _timeframe = '1D';
 let _lastMetrics = null;
 
+// ── Chart config ──────────────────────────────────────────────────────
+const CHART_CONFIG_KEY = 'btc-chart-config';
+const CHART_CFG_DEF = {
+  timeframe: '1D',
+  candleUp:   '#00e5a0',
+  candleDown: '#ff4d6d',
+  dotBuy:     '#38bdf8',
+  dotSell:    '#fb923c',
+  emas: [
+    { period: 10,  color: '#22d3ee', active: true  },
+    { period: 55,  color: '#fbbf24', active: true  },
+    { period: 100, color: '#4ade80', active: false },
+    { period: 200, color: '#a78bfa', active: true  },
+  ],
+};
+
+function loadChartConfig() {
+  try {
+    const s = JSON.parse(localStorage.getItem(CHART_CONFIG_KEY));
+    if (s) return { ...CHART_CFG_DEF, ...s, emas: s.emas || CHART_CFG_DEF.emas };
+  } catch {}
+  return { ...CHART_CFG_DEF, emas: [...CHART_CFG_DEF.emas] };
+}
+
+function saveChartConfig(cfg) {
+  localStorage.setItem(CHART_CONFIG_KEY, JSON.stringify(cfg));
+}
+
+// ── EMA calculation ───────────────────────────────────────────────────
+function calcEMA(ohlcvData, period) {
+  if (period <= 0 || !ohlcvData.length) return [];
+  const k = 2 / (period + 1);
+  const result = [];
+  let prev = null;
+  ohlcvData.forEach(c => {
+    const ema = prev === null ? c.close : c.close * k + prev * (1 - k);
+    result.push({ time: c.time, value: ema });
+    prev = ema;
+  });
+  return result;
+}
+
+// ── EMA pills HTML ────────────────────────────────────────────────────
+function _renderEMAPills() {
+  const cfg = loadChartConfig();
+  return cfg.emas.map(e =>
+    `<button class="ema-pill ${e.active ? 'active' : 'inactive'}"
+       style="--ema-color:${e.color}"
+       onclick="toggleEMA(${e.period})">
+       <span class="ema-swatch"></span>EMA${e.period}
+     </button>`
+  ).join('');
+}
+
+// ── Rebuild chart (no full dashboard re-render) ───────────────────────
+function _rebuildChart() {
+  const pillsEl = document.getElementById('ema-pills');
+  if (pillsEl) pillsEl.innerHTML = _renderEMAPills();
+  if (_charts.ro)    { try { _charts.ro.disconnect(); }  catch {} delete _charts.ro; }
+  if (_charts.price) { try { _charts.price.remove();  }  catch {} delete _charts.price; }
+  Object.keys(_charts).forEach(k => {
+    if (k.startsWith('ema_') || ['priceSeries','compraSeries','ventaSeries','_building'].includes(k))
+      delete _charts[k];
+  });
+  if (_lastMetrics) renderChartPrice(_lastMetrics);
+}
+
+// ── Tooltip ───────────────────────────────────────────────────────────
+function _showOpTooltip(tip, point, container, tipo, data) {
+  let html;
+  if (tipo === 'compra') {
+    const l = data;
+    const estado = l.estado === 'DISPONIBLE' ? '● DISP.' : l.estado === 'PARCIAL' ? '◑ PARC.' : '○ CERR.';
+    html = `<div class="cot-title">📘 ${l.id} — Compra</div>
+      <div class="cot-row"><span class="cot-k">Fecha</span><span class="cot-v">${d2s(l.fecha)}</span></div>
+      <div class="cot-row"><span class="cot-k">Precio compra</span><span class="cot-v" style="color:var(--blue)">${fu(l.precioCompra)}</span></div>
+      <div class="cot-row"><span class="cot-k">Inversión</span><span class="cot-v">${fu(l.inversion)}</span></div>
+      <div class="cot-row"><span class="cot-k">BTC neto</span><span class="cot-v" style="color:var(--green)">${fbtc(l.btcNeto)}</span></div>
+      <div class="cot-row"><span class="cot-k">BTC disp.</span><span class="cot-v" style="color:var(--green)">${fbtc(l.btcDisponible)}</span></div>
+      <div class="cot-row"><span class="cot-k">Estado</span><span class="cot-v">${estado}</span></div>`;
+  } else {
+    const v = data;
+    html = `<div class="cot-title">📕 ${v.id} — Venta</div>
+      <div class="cot-row"><span class="cot-k">Fecha</span><span class="cot-v">${d2s(v.fecha)}</span></div>
+      <div class="cot-row"><span class="cot-k">Precio venta</span><span class="cot-v" style="color:var(--red)">${fu(v.precioVenta)}</span></div>
+      <div class="cot-row"><span class="cot-k">BTC vendido</span><span class="cot-v">${fbtc(v.btcVendido)}</span></div>
+      <div class="cot-row"><span class="cot-k">Neto</span><span class="cot-v">${fu(v.neto)}</span></div>
+      <div class="cot-row"><span class="cot-k">Ganancia</span><span class="cot-v" style="color:${v.ganancia>=0?'var(--green)':'var(--red)'}">${v.ganancia>=0?'+':''}${fu(v.ganancia)}</span></div>
+      <div class="cot-row"><span class="cot-k">ROI</span><span class="cot-v" style="color:${v.roi>=0?'var(--green)':'var(--red)'}">${fpct(v.roi)}</span></div>`;
+  }
+  tip.innerHTML = html;
+  const cw = container.clientWidth;
+  const tw = 220;
+  const left = (point.x + 12 + tw > cw) ? point.x - tw - 8 : point.x + 12;
+  const top  = Math.max(4, Math.min(point.y - 60, container.clientHeight - 160));
+  tip.style.left    = left + 'px';
+  tip.style.top     = top + 'px';
+  tip.style.display = 'block';
+}
+
 // ── Aggregation helpers (OHLCV) ────────────────────────────────────────
 function aggregateWeekly(data) {
   const map = new Map();
@@ -56,13 +156,10 @@ function opDateToBar(dateStr, tf) {
 
 function setChartTimeframe(tf) {
   _timeframe = tf;
-  if (_charts.ro)   { try { _charts.ro.disconnect(); } catch {} delete _charts.ro; }
-  if (_charts.price){ try { _charts.price.remove();  } catch {} delete _charts.price; }
-  delete _charts.priceSeries;
-  delete _charts.compraSeries;
-  delete _charts.ventaSeries;
-  delete _charts._building;
-  if (_lastMetrics) renderChartPrice(_lastMetrics);
+  const cfg = loadChartConfig();
+  cfg.timeframe = tf;
+  saveChartConfig(cfg);
+  _rebuildChart();
 }
 
 const PH = [
@@ -83,17 +180,19 @@ function fIdx(fecha) {
 
 export function init(app) {
   _app = app;
+  const cfg = loadChartConfig();
+  _timeframe = cfg.timeframe || '1D';
   window.addEventListener('alertas:updated', renderAlertas);
 }
 
 export function destroy() {
   window.removeEventListener('alertas:updated', renderAlertas);
-  if (_charts.ro)   { try { _charts.ro.disconnect(); } catch {} delete _charts.ro; }
-  if (_charts.price){ try { _charts.price.remove();  } catch {} delete _charts.price; }
-  delete _charts.priceSeries;
-  delete _charts.compraSeries;
-  delete _charts.ventaSeries;
-  delete _charts._building;
+  if (_charts.ro)    { try { _charts.ro.disconnect(); } catch {} delete _charts.ro; }
+  if (_charts.price) { try { _charts.price.remove();  } catch {} delete _charts.price; }
+  Object.keys(_charts).forEach(k => {
+    if (k.startsWith('ema_') || ['priceSeries','compraSeries','ventaSeries','_building'].includes(k))
+      delete _charts[k];
+  });
 }
 
 export function render() {
@@ -179,20 +278,22 @@ export function render() {
   html += `<div class="chart-card">
     <div class="chart-title">
       <span>📊 BTC/USDT — Historial + Operaciones</span>
-      <div style="display:flex;align-items:center;gap:12px">
+      <div class="chart-controls">
         <div class="tf-selector">
           <button class="tf-btn ${_timeframe==='1D'?'active':''}" onclick="setChartTimeframe('1D')">1D</button>
           <button class="tf-btn ${_timeframe==='1W'?'active':''}" onclick="setChartTimeframe('1W')">1W</button>
           <button class="tf-btn ${_timeframe==='1M'?'active':''}" onclick="setChartTimeframe('1M')">1M</button>
         </div>
-        <div class="chart-legend">
-          <div class="leg-item"><div class="leg-dot" style="background:var(--gold)"></div>Precio</div>
-          <div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div>Compra</div>
-          <div class="leg-item"><div class="leg-dot" style="background:var(--red)"></div>Venta</div>
-        </div>
+        <div class="ctrl-divider"></div>
+        <div class="ema-pills" id="ema-pills">${_renderEMAPills()}</div>
+        <div class="ctrl-divider"></div>
+        <button class="cfg-btn" onclick="showTab('config',null)">⚙ Config</button>
       </div>
     </div>
-    <div class="dash-chart-wrap"><div id="chart-price-lw"></div></div>
+    <div class="dash-chart-wrap" style="position:relative">
+      <div id="chart-price-lw"></div>
+      <div id="chart-op-tooltip" class="chart-op-tooltip" style="display:none"></div>
+    </div>
   </div>`;
 
   // 5. Tabla resumen lotes
@@ -313,6 +414,8 @@ async function renderChartPrice(m) {
   const container = document.getElementById('chart-price-lw');
   if (!container) { _charts._building = false; return; }
 
+  const cfg = loadChartConfig();
+
   const history = await getBtcHistory();
   if (!history.length) {
     container.innerHTML = '<p style="color:var(--muted);font-size:11px;padding:20px;text-align:center">Sin datos históricos — verificar conexión</p>';
@@ -333,7 +436,6 @@ async function renderChartPrice(m) {
     raw.push({ time: today, open: m.precio, high: m.precio, low: m.precio, close: m.precio });
   }
 
-  // Agregar data según temporalidad
   let data;
   if (_timeframe === '1W')      data = aggregateWeekly(raw);
   else if (_timeframe === '1M') data = aggregateMonthly(raw);
@@ -345,25 +447,36 @@ async function renderChartPrice(m) {
     rightPriceScale: { borderColor: '#1a3a52', scaleMargins: { top: 0.12, bottom: 0.08 } },
     timeScale: { borderColor: '#1a3a52', timeVisible: false },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-    handleScroll: true,
-    handleScale: true,
-    width: container.clientWidth,
-    height: 320,
+    handleScroll: true, handleScale: true,
+    width: container.clientWidth, height: 320,
   });
 
-  // Serie de velas japonesas
+  // Velas con colores de config
   const series = chart.addCandlestickSeries({
-    upColor:          '#00e5a0',
-    downColor:        '#ff4d6d',
-    borderUpColor:    '#00e5a0',
-    borderDownColor:  '#ff4d6d',
-    wickUpColor:      '#00e5a0',
-    wickDownColor:    '#ff4d6d',
+    upColor:         cfg.candleUp,
+    downColor:       cfg.candleDown,
+    borderUpColor:   cfg.candleUp,
+    borderDownColor: cfg.candleDown,
+    wickUpColor:     cfg.candleUp,
+    wickDownColor:   cfg.candleDown,
     priceFormat: { type: 'price', precision: 0, minMove: 1 },
   });
   series.setData(data);
 
-  // Serie de compras — puntos en precio exacto
+  // EMAs activas
+  cfg.emas.filter(e => e.active).forEach(e => {
+    const emaData = calcEMA(data, e.period);
+    if (!emaData.length) return;
+    const emaSeries = chart.addLineSeries({
+      color: e.color, lineWidth: 1,
+      lastValueVisible: false, priceLineVisible: false,
+      crosshairMarkerVisible: false,
+    });
+    emaSeries.setData(emaData);
+    _charts[`ema_${e.period}`] = emaSeries;
+  });
+
+  // Dots de compras en precio exacto
   const compraData = (m.lotesActivos || [])
     .filter(l => l.fecha && l.precioCompra)
     .map(l => ({ time: opDateToBar(l.fecha, _timeframe), value: l.precioCompra }))
@@ -371,22 +484,16 @@ async function renderChartPrice(m) {
 
   if (compraData.length) {
     const cs = chart.addLineSeries({
-      color: '#00e5a0',
-      lineVisible: false,
-      pointMarkersVisible: true,
-      pointMarkersRadius: 5,
-      lastValueVisible: false,
-      priceLineVisible: false,
-      crosshairMarkerVisible: true,
-      crosshairMarkerRadius: 7,
-      crosshairMarkerBorderColor: '#00e5a0',
-      crosshairMarkerBackgroundColor: '#00e5a0',
+      color: cfg.dotBuy, lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 5,
+      lastValueVisible: false, priceLineVisible: false,
+      crosshairMarkerVisible: true, crosshairMarkerRadius: 7,
+      crosshairMarkerBorderColor: cfg.dotBuy, crosshairMarkerBackgroundColor: cfg.dotBuy,
     });
     cs.setData(compraData);
     _charts.compraSeries = cs;
   }
 
-  // Serie de ventas — puntos en precio exacto
+  // Dots de ventas en precio exacto
   const ventaData = (m.ventasActivas || [])
     .filter(v => v.fecha && v.precioVenta)
     .map(v => ({ time: opDateToBar(v.fecha, _timeframe), value: v.precioVenta }))
@@ -394,22 +501,16 @@ async function renderChartPrice(m) {
 
   if (ventaData.length) {
     const vs = chart.addLineSeries({
-      color: '#ff4d6d',
-      lineVisible: false,
-      pointMarkersVisible: true,
-      pointMarkersRadius: 5,
-      lastValueVisible: false,
-      priceLineVisible: false,
-      crosshairMarkerVisible: true,
-      crosshairMarkerRadius: 7,
-      crosshairMarkerBorderColor: '#ff4d6d',
-      crosshairMarkerBackgroundColor: '#ff4d6d',
+      color: cfg.dotSell, lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 5,
+      lastValueVisible: false, priceLineVisible: false,
+      crosshairMarkerVisible: true, crosshairMarkerRadius: 7,
+      crosshairMarkerBorderColor: cfg.dotSell, crosshairMarkerBackgroundColor: cfg.dotSell,
     });
     vs.setData(ventaData);
     _charts.ventaSeries = vs;
   }
 
-  // Líneas horizontales BE + PPP
+  // Líneas BE + PPP
   if (m.breakeven > 0) {
     series.createPriceLine({
       price: m.breakeven, color: 'rgba(245,166,35,.7)', lineWidth: 1,
@@ -425,6 +526,26 @@ async function renderChartPrice(m) {
 
   chart.timeScale().fitContent();
 
+  // Tooltip al hover sobre dots
+  const tip = document.getElementById('chart-op-tooltip');
+  if (tip) {
+    chart.subscribeCrosshairMove(param => {
+      if (!param.time || !param.point) { tip.style.display = 'none'; return; }
+      const barTime = String(param.time);
+      const compraVal = _charts.compraSeries ? param.seriesData.get(_charts.compraSeries) : undefined;
+      const ventaVal  = _charts.ventaSeries  ? param.seriesData.get(_charts.ventaSeries)  : undefined;
+      if (compraVal !== undefined && compraVal !== null) {
+        const lote = (m.lotesActivos || []).find(l => opDateToBar(l.fecha, _timeframe) === barTime);
+        if (lote) { _showOpTooltip(tip, param.point, container, 'compra', lote); return; }
+      }
+      if (ventaVal !== undefined && ventaVal !== null) {
+        const venta = (m.ventasActivas || []).find(v => opDateToBar(v.fecha, _timeframe) === barTime);
+        if (venta) { _showOpTooltip(tip, param.point, container, 'venta', venta); return; }
+      }
+      tip.style.display = 'none';
+    });
+  }
+
   _charts.ro = new ResizeObserver(() => {
     if (container.clientWidth > 0) {
       chart.applyOptions({ width: container.clientWidth });
@@ -438,6 +559,13 @@ async function renderChartPrice(m) {
   _charts.priceSeries = series;
 }
 
-window.agregarAlerta    = agregarAlerta;
-window.borrarAlerta     = borrarAlerta;
+window.agregarAlerta     = agregarAlerta;
+window.borrarAlerta      = borrarAlerta;
 window.setChartTimeframe = setChartTimeframe;
+window.toggleEMA         = toggleEMA;
+window.saveChartColor    = saveChartColor;
+window.addEMA            = addEMA;
+window.removeEMA         = removeEMA;
+window.updateEMAPeriod   = updateEMAPeriod;
+window.updateEMAColor    = updateEMAColor;
+window.renderEMAConfig   = renderEMAConfig;

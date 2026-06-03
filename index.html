@@ -114,97 +114,130 @@
 
 <!-- OPERACIONES -->
 <div class="panel" id="tab-operaciones">
-  <div class="sec-head"><span>📥 Registrar Compra</span></div>
-  <div class="form-grid">
-    <div class="form-group"><label>Fecha</label><input type="date" id="c-fecha"></div>
-    <div class="form-group"><label>Inversión (USDT)</label>
-      <div style="display:flex;flex-direction:column;gap:4px">
-        <input type="number" id="c-inv" placeholder="30000" oninput="prevC()">
-        <div style="display:flex;gap:4px">
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctC(0.25)">25%</button>
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctC(0.50)">50%</button>
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctC(0.75)">75%</button>
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctC(1)">MAX</button>
+
+  <!-- COMPRA -->
+  <div class="op-card op-card--compra">
+    <div class="op-card-header">
+      <span class="op-card-icon">📥</span>
+      <span class="op-card-title">Registrar Compra</span>
+    </div>
+    <div class="op-card-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Fecha</label><input type="date" id="c-fecha"></div>
+        <div class="form-group">
+          <label>Inversión (USDT)</label>
+          <input type="number" id="c-inv" placeholder="30000" oninput="prevC()">
+          <div class="pct-row">
+            <button class="pct-btn" onclick="usarPctC(0.25)">25%</button>
+            <button class="pct-btn" onclick="usarPctC(0.50)">50%</button>
+            <button class="pct-btn" onclick="usarPctC(0.75)">75%</button>
+            <button class="pct-btn" onclick="usarPctC(1)">MAX</button>
+          </div>
         </div>
+        <div class="form-group"><label>Precio BTC (USDT)</label>
+          <div style="display:flex;gap:6px">
+            <input type="number" id="c-pc" placeholder="68000" oninput="prevC()" style="flex:1">
+            <button class="btn btn-outline" onclick="usarPrecioActual('c-pc')" style="padding:0 10px;font-size:11px;flex-shrink:0">↙ Live</button>
+          </div>
+        </div>
+        <div class="form-group"><label>Fee % (default 0.035)</label><input type="number" id="c-fee" value="0.035" step="0.001" oninput="prevC()"></div>
+        <div class="form-group"><label>Exchange</label><input type="text" id="c-exch" value="BINGX"></div>
+        <div class="form-group"><label>Orden (opcional)</label><input type="text" id="c-ord"></div>
       </div>
     </div>
-    <div class="form-group"><label>Precio BTC (USDT)</label>
-      <div style="display:flex;gap:6px">
-        <input type="number" id="c-pc" placeholder="68000" oninput="prevC()" style="flex:1">
-        <button class="btn btn-outline" onclick="usarPrecioActual('c-pc')" title="Usar precio actual" style="padding:0 8px;font-size:11px;flex-shrink:0">↙ Live</button>
+    <div class="op-card-footer">
+      <div class="preview-box" id="prev-c"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" onclick="regCompra()">+ Registrar Compra</button>
+        <button class="btn btn-outline" onclick="limpiarFormC()">↺ Limpiar</button>
       </div>
     </div>
-    <div class="form-group"><label>Fee % (default 0.035)</label><input type="number" id="c-fee" value="0.035" step="0.001" oninput="prevC()"></div>
-    <div class="form-group"><label>Exchange</label><input type="text" id="c-exch" value="BINGX"></div>
-    <div class="form-group"><label>Orden (opcional)</label><input type="text" id="c-ord"></div>
-  </div>
-  <div class="preview-box" id="prev-c"></div>
-  <div class="btn-row">
-    <button class="btn btn-g" onclick="regCompra()">+ Registrar Compra</button>
-    <button class="btn btn-outline" onclick="limpiarFormC()">↺ Limpiar</button>
   </div>
 
-  <div style="height:36px"></div>
-  <div class="sec-head"><span>📤 Registrar Venta</span></div>
-  <div class="form-grid">
-    <div class="form-group" style="grid-column:1/-1">
-      <label>Modo de venta</label>
-      <div class="modo-toggle">
-        <label class="modo-opt"><input type="radio" name="v-modo" value="fifo" checked onchange="onModoVentaChange()"> ⚡ FIFO automático</label>
-        <label class="modo-opt"><input type="radio" name="v-modo" value="manual" onchange="onModoVentaChange()"> 📌 Lote manual</label>
-      </div>
+  <!-- VENTA -->
+  <div class="op-card op-card--venta">
+    <div class="op-card-header">
+      <span class="op-card-icon">📤</span>
+      <span class="op-card-title">Registrar Venta</span>
     </div>
-    <div class="form-group" id="v-lote-group" style="display:none"><label>Lote</label><select id="v-lote" onchange="prevV()"></select></div>
-    <div class="form-group"><label>Fecha</label><input type="date" id="v-fecha"></div>
-    <div class="form-group"><label>BTC a vender</label>
-      <div style="display:flex;flex-direction:column;gap:4px">
-        <input type="number" id="v-btc" step="0.000001" placeholder="0.5" oninput="prevV()">
-        <div style="display:flex;gap:4px">
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctV(0.25)">25%</button>
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctV(0.50)">50%</button>
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctV(0.75)">75%</button>
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctV(1)">MAX</button>
+    <div class="op-card-body">
+      <div class="form-group" style="margin-bottom:16px">
+        <label>Modo de venta</label>
+        <div class="modo-switch">
+          <label class="modo-switch-opt">
+            <input type="radio" name="v-modo" value="fifo" checked onchange="onModoVentaChange()">
+            ⚡ FIFO automático
+          </label>
+          <label class="modo-switch-opt">
+            <input type="radio" name="v-modo" value="manual" onchange="onModoVentaChange()">
+            📌 Lote manual
+          </label>
         </div>
       </div>
-    </div>
-    <div class="form-group"><label>Precio Venta (USDT)</label>
-      <div style="display:flex;gap:6px">
-        <input type="number" id="v-pv" placeholder="100000" oninput="prevV()" style="flex:1">
-        <button class="btn btn-outline" onclick="usarPrecioActual('v-pv')" style="padding:0 8px;font-size:11px;flex-shrink:0">↙ Live</button>
+      <div class="form-grid">
+        <div class="form-group" id="v-lote-group" style="display:none"><label>Lote</label><select id="v-lote" onchange="prevV()"></select></div>
+        <div class="form-group"><label>Fecha</label><input type="date" id="v-fecha"></div>
+        <div class="form-group">
+          <label>BTC a vender</label>
+          <input type="number" id="v-btc" step="0.000001" placeholder="0.5" oninput="prevV()">
+          <div class="pct-row">
+            <button class="pct-btn" onclick="usarPctV(0.25)">25%</button>
+            <button class="pct-btn" onclick="usarPctV(0.50)">50%</button>
+            <button class="pct-btn" onclick="usarPctV(0.75)">75%</button>
+            <button class="pct-btn" onclick="usarPctV(1)">MAX</button>
+          </div>
+        </div>
+        <div class="form-group"><label>Precio Venta (USDT)</label>
+          <div style="display:flex;gap:6px">
+            <input type="number" id="v-pv" placeholder="100000" oninput="prevV()" style="flex:1">
+            <button class="btn btn-outline" onclick="usarPrecioActual('v-pv')" style="padding:0 10px;font-size:11px;flex-shrink:0">↙ Live</button>
+          </div>
+        </div>
+        <div class="form-group"><label>Fee % (default 0.035)</label><input type="number" id="v-fee" value="0.035" step="0.001" oninput="prevV()"></div>
+        <div class="form-group"><label>Nota (opcional)</label><input type="text" id="v-nota" placeholder="DCA salida parcial"></div>
       </div>
     </div>
-    <div class="form-group"><label>Fee % (default 0.035)</label><input type="number" id="v-fee" value="0.035" step="0.001" oninput="prevV()"></div>
-    <div class="form-group"><label>Nota (opcional)</label><input type="text" id="v-nota" placeholder="DCA salida parcial"></div>
-  </div>
-  <div class="preview-box" id="prev-v"></div>
-  <div class="btn-row">
-    <button class="btn btn-g" id="btn-reg-venta" onclick="regVenta()">+ Registrar Venta</button>
-    <button class="btn btn-outline" onclick="limpiarFormV()">↺ Limpiar</button>
+    <div class="op-card-footer">
+      <div class="preview-box" id="prev-v"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" id="btn-reg-venta" onclick="regVenta()">+ Registrar Venta</button>
+        <button class="btn btn-outline" onclick="limpiarFormV()">↺ Limpiar</button>
+      </div>
+    </div>
   </div>
 
-  <div style="height:36px"></div>
-  <div class="sec-head"><span>💸 Registrar Retiro</span></div>
-  <div class="form-grid">
-    <div class="form-group"><label>Venta Origen</label><select id="r-venta" onchange="prevR()"></select></div>
-    <div class="form-group"><label>Fecha</label><input type="date" id="r-fecha"></div>
-    <div class="form-group"><label>Monto a Retirar (USDT)</label>
-      <div style="display:flex;flex-direction:column;gap:4px">
-        <input type="number" id="r-monto" placeholder="5000" oninput="prevR()">
-        <div style="display:flex;gap:4px">
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctR(0.25)">25%</button>
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctR(0.50)">50%</button>
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctR(0.75)">75%</button>
-          <button class="btn btn-outline" style="padding:2px 6px;font-size:10px;flex:1" onclick="usarPctR(1)">MAX</button>
+  <!-- RETIRO -->
+  <div class="op-card op-card--retiro">
+    <div class="op-card-header">
+      <span class="op-card-icon">💸</span>
+      <span class="op-card-title">Registrar Retiro</span>
+    </div>
+    <div class="op-card-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Venta Origen</label><select id="r-venta" onchange="prevR()"></select></div>
+        <div class="form-group"><label>Fecha</label><input type="date" id="r-fecha"></div>
+        <div class="form-group">
+          <label>Monto a Retirar (USDT)</label>
+          <input type="number" id="r-monto" placeholder="5000" oninput="prevR()">
+          <div class="pct-row">
+            <button class="pct-btn" onclick="usarPctR(0.25)">25%</button>
+            <button class="pct-btn" onclick="usarPctR(0.50)">50%</button>
+            <button class="pct-btn" onclick="usarPctR(0.75)">75%</button>
+            <button class="pct-btn" onclick="usarPctR(1)">MAX</button>
+          </div>
         </div>
+        <div class="form-group"><label>Nota (opcional)</label><input type="text" id="r-nota" placeholder="Retiro ganancia bloque 4"></div>
       </div>
     </div>
-    <div class="form-group"><label>Nota (opcional)</label><input type="text" id="r-nota" placeholder="Retiro ganancia bloque 4"></div>
+    <div class="op-card-footer">
+      <div class="preview-box" id="prev-r"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" onclick="regRetiro()">+ Registrar Retiro</button>
+        <button class="btn btn-outline" onclick="limpiarFormR()">↺ Limpiar</button>
+      </div>
+    </div>
   </div>
-  <div class="preview-box" id="prev-r"></div>
-  <div class="btn-row">
-    <button class="btn btn-g" onclick="regRetiro()">+ Registrar Retiro</button>
-    <button class="btn btn-outline" onclick="limpiarFormR()">↺ Limpiar</button>
-  </div>
+
 </div>
 
 <!-- SYNC GITHUB -->

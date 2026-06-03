@@ -1,9 +1,21 @@
 import { getMetrics } from '../../core/engine.js';
 import { fu, fbtc, fpct, d2s, sN } from '../../core/utils.js';
-import { getAlertas, saveAlertas } from '../../core/api-precio.js';
+import { getAlertas, saveAlertas, getBtcHistory } from '../../core/api-precio.js';
 
 let _app = null;
 const _charts = {};
+
+function _onPrecioUpdated() {
+  if (!_charts.price || !_charts.priceSeries) return;
+  const stored = localStorage.getItem('btc-motor-v5');
+  if (!stored) return;
+  try {
+    const d = JSON.parse(stored);
+    if (!d?.precioActual) return;
+    const today = new Date().toISOString().slice(0, 10);
+    _charts.priceSeries.update({ time: today, value: d.precioActual });
+  } catch {}
+}
 
 const PH = [
   {l:'Ene 24',y:39500},{l:'Feb 24',y:47000},{l:'Mar 24',y:63800},{l:'Abr 24',y:63000},
@@ -24,12 +36,17 @@ function fIdx(fecha) {
 export function init(app) {
   _app = app;
   window.addEventListener('alertas:updated', renderAlertas);
+  window.addEventListener('precio:updated', _onPrecioUpdated);
 }
 
 export function destroy() {
   window.removeEventListener('alertas:updated', renderAlertas);
-  Object.values(_charts).forEach(c => { try { c.destroy(); } catch(e) {} });
-  Object.keys(_charts).forEach(k => delete _charts[k]);
+  window.removeEventListener('precio:updated', _onPrecioUpdated);
+  if (_charts.price) {
+    try { _charts.price.remove(); } catch(e) {}
+    delete _charts.price;
+  }
+  if (_charts.priceSeries) delete _charts.priceSeries;
 }
 
 export function render() {
@@ -120,7 +137,7 @@ export function render() {
         <div class="leg-item"><div class="leg-dot" style="background:var(--red)"></div>Venta</div>
       </div>
     </div>
-    <div class="dash-chart-wrap"><canvas id="chart-price" height="90"></canvas><div id="chart-tooltip" class="dash-tooltip"></div></div>
+    <div class="dash-chart-wrap"><div id="chart-price-lw"></div></div>
   </div>`;
 
   // 5. Tabla resumen lotes
@@ -235,92 +252,111 @@ function borrarAlerta(idx) {
   renderAlertas();
 }
 
-function renderChartPrice(m) {
-  const canvas=document.getElementById('chart-price');
-  if(!canvas)return;
-  const labels=PH.map(p=>p.l);
-  const precios=PH.map(p=>p.y);
-  precios[precios.length-1]=m.precio;
-  const pC=new Array(labels.length).fill(null);
-  const pV=new Array(labels.length).fill(null);
-  m.lotesActivos.forEach(l=>{const i=fIdx(l.fecha);pC[i]=precios[i];});
-  m.ventasActivas.forEach(v=>{const i=fIdx(v.fecha);pV[i]=precios[i];});
-  const beData=new Array(labels.length).fill(m.breakeven>0?m.breakeven:null);
+async function renderChartPrice(m) {
+  const container = document.getElementById('chart-price-lw');
+  if (!container) return;
 
-  // Datos para tooltips
-  const lotepoints={};
-  const ventapoints={};
-  m.lotesActivos.forEach(l=>{const i=fIdx(l.fecha);lotepoints[i]={...l,type:'lote'};});
-  m.ventasActivas.forEach(v=>{const i=fIdx(v.fecha);ventapoints[i]={...v,type:'venta'};});
+  const history = await getBtcHistory();
+  if (!history.length) {
+    container.innerHTML = '<p style="color:var(--muted);font-size:11px;padding:20px;text-align:center">Sin datos históricos — verificar conexión</p>';
+    return;
+  }
 
-  _charts.price = new Chart(canvas.getContext('2d'), {
-    type:'line',
-    data:{
-      labels,
-      datasets:[
-        {label:'BTC/USDT',data:precios,borderColor:'rgba(245,166,35,.9)',borderWidth:2,
-          backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,280);g.addColorStop(0,'rgba(245,166,35,.18)');g.addColorStop(1,'rgba(245,166,35,0)');return g;},
-          fill:true,tension:.4,pointRadius:0,pointHoverRadius:4},
-        {label:'Compra',data:pC,showLine:false,pointRadius:9,pointHoverRadius:12,
-          pointBackgroundColor:'#00e5a0',pointBorderColor:'#050a0e',pointBorderWidth:2,_pt:lotepoints},
-        {label:'Venta',data:pV,showLine:false,pointRadius:9,pointHoverRadius:12,
-          pointBackgroundColor:'#ff4d6d',pointBorderColor:'#050a0e',pointBorderWidth:2,pointStyle:'triangle',_pt:ventapoints},
-      ]
+  // Override último punto con precio actual
+  const today = new Date().toISOString().slice(0, 10);
+  const data = history.map(p => ({ ...p }));
+  const todayIdx = data.findIndex(p => p.time >= today);
+  if (todayIdx >= 0) data[todayIdx] = { time: today, value: m.precio };
+  else data.push({ time: today, value: m.precio });
+
+  const chart = LightweightCharts.createChart(container, {
+    layout: {
+      background: { type: 'solid', color: 'transparent' },
+      textColor: '#6b8fa8',
     },
-    options:{
-      responsive:true,interaction:{mode:'index',intersect:false},
-      onHover:(e,els)=>{
-        const tip=document.getElementById('chart-tooltip');
-        if(!tip)return;
-        if(els.length===0){tip.classList.remove('show');return;}
-        const el=els[0];
-        const ds=_charts.price.data.datasets[el.datasetIndex];
-        if(el.datasetIndex===1&&ds._pt[el.index]){
-          const d=ds._pt[el.index];
-          tip.innerHTML=`<div class="dash-tooltip-title">${d.id}</div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">Fecha</span><span class="dash-tooltip-val">${d2s(d.fecha)}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">BTC Neto</span><span class="dash-tooltip-val">${fbtc(d.btcNeto)}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">BTC Disp.</span><span class="dash-tooltip-val" style="color:var(--green)">${fbtc(d.btcDisponible)}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">Inversión</span><span class="dash-tooltip-val">${fu(d.inversion)}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">P. Compra</span><span class="dash-tooltip-val" style="color:var(--blue)">${fu(d.precioCompra)}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">Exchange</span><span class="dash-tooltip-val">${d.exchange||'—'}</span></div>`;
-          tip.classList.add('show');
-        }else if(el.datasetIndex===2&&ds._pt[el.index]){
-          const d=ds._pt[el.index];
-          tip.innerHTML=`<div class="dash-tooltip-title">${d.id}</div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">Fecha</span><span class="dash-tooltip-val">${d2s(d.fecha)}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">Lote</span><span class="dash-tooltip-val">${d.loteId||'FIFO'}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">BTC</span><span class="dash-tooltip-val" style="color:var(--red)">${fbtc(d.btcVendido)}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">P. Venta</span><span class="dash-tooltip-val">${fu(d.precioVenta)}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">Neto</span><span class="dash-tooltip-val">${fu(d.neto)}</span></div>
-            <div class="dash-tooltip-row"><span class="dash-tooltip-key">Ganancia</span><span class="dash-tooltip-val" style="color:var(--green)">+${fu(d.ganancia)}</span></div>`;
-          tip.classList.add('show');
-        }else{
-          tip.classList.remove('show');
-        }
-      },
-      plugins:{legend:{display:false},tooltip:{enabled:false}},
-      scales:{
-        x:{ticks:{color:'#6b8fa8',maxTicksLimit:10,font:{size:10}},grid:{color:'rgba(26,58,82,.3)'}},
-        y:{ticks:{color:'#6b8fa8',callback:v=>'$'+v.toLocaleString(),font:{size:10}},grid:{color:'rgba(26,58,82,.3)'}},
-      }
-    }
+    grid: {
+      vertLines: { color: 'rgba(26,58,82,.3)' },
+      horzLines: { color: 'rgba(26,58,82,.3)' },
+    },
+    rightPriceScale: { borderColor: '#1a3a52' },
+    timeScale: { borderColor: '#1a3a52', timeVisible: false },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    handleScroll: true,
+    handleScale: true,
+    width: container.clientWidth,
+    height: 320,
   });
 
-  // Click para animación de venta
-  canvas.onclick=function(e){
-    const pts=_charts.price.getElementsAtEventForMode(e,'point',{intersect:true},false);
-    if(pts.length>0&&pts[0].datasetIndex===1){
-      const ring=document.createElement('div');
-      ring.className='sold-ring';
-      ring.style.left=(e.offsetX-12)+'px';
-      ring.style.top=(e.offsetY-12)+'px';
-      canvas.parentElement.style.position='relative';
-      canvas.parentElement.appendChild(ring);
-      setTimeout(()=>ring.remove(),1000);
-      sN('🎉 ¡Lote vendido!', 'ok');
-    }
-  };
+  const series = chart.addAreaSeries({
+    lineColor: 'rgba(245,166,35,.9)',
+    topColor: 'rgba(245,166,35,.15)',
+    bottomColor: 'rgba(245,166,35,0)',
+    lineWidth: 2,
+    priceFormat: { type: 'price', precision: 0, minMove: 1 },
+    crosshairMarkerVisible: true,
+    crosshairMarkerRadius: 5,
+  });
+
+  series.setData(data);
+
+  // Markers en fecha exacta
+  const markers = [];
+  (m.lotesActivos || []).forEach(l => {
+    if (l.fecha) markers.push({
+      time: l.fecha,
+      position: 'belowBar',
+      color: '#00e5a0',
+      shape: 'arrowUp',
+      text: l.id,
+      size: 1,
+    });
+  });
+  (m.ventasActivas || []).forEach(v => {
+    if (v.fecha) markers.push({
+      time: v.fecha,
+      position: 'aboveBar',
+      color: '#ff4d6d',
+      shape: 'arrowDown',
+      text: v.id,
+      size: 1,
+    });
+  });
+  markers.sort((a, b) => a.time < b.time ? -1 : 1);
+  series.setMarkers(markers);
+
+  // Líneas horizontales
+  if (m.breakeven > 0) {
+    series.createPriceLine({
+      price: m.breakeven,
+      color: 'rgba(245,166,35,.7)',
+      lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dashed,
+      axisLabelVisible: true,
+      title: 'BE',
+    });
+  }
+  if (m.ppp > 0 && Math.abs(m.ppp - m.breakeven) > 100) {
+    series.createPriceLine({
+      price: m.ppp,
+      color: 'rgba(56,189,248,.6)',
+      lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dashed,
+      axisLabelVisible: true,
+      title: 'PPP',
+    });
+  }
+
+  // Fit all data
+  chart.timeScale().fitContent();
+
+  // Responsive resize
+  const ro = new ResizeObserver(() => {
+    if (container.clientWidth > 0) chart.applyOptions({ width: container.clientWidth });
+  });
+  ro.observe(container);
+
+  _charts.price = chart;
+  _charts.priceSeries = series;
 }
 
 window.agregarAlerta = agregarAlerta;

@@ -5,3 +5,10 @@
 .dash-stat { border-right: 1px solid var(--border); }
 .dash-stat:last-child { border-right: none; }
 .dash-stat-divider { display: none; }
+
+/* Lightweight Charts container */
+#chart-price-lw {
+  height: 320px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}

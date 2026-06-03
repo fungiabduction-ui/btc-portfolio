@@ -69,6 +69,28 @@ export async function fetchPrecio() {
   } catch(e) {}
 }
 
+const HISTORY_KEY = 'btc-history-v1';
+const HISTORY_TTL = 3600000; // 1 hora en ms
+
+export async function getBtcHistory() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(HISTORY_KEY));
+    if (cached && (Date.now() - cached.fetchedAt) < HISTORY_TTL) return cached.data;
+  } catch {}
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=365&interval=daily');
+    const json = await r.json();
+    const data = (json.prices || []).map(([ts, price]) => ({
+      time: new Date(ts).toISOString().slice(0, 10),
+      value: price,
+    }));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify({ data, fetchedAt: Date.now() }));
+    return data;
+  } catch {
+    return [];
+  }
+}
+
 export function updHeader() {
   const d = getData(); if (!d) return;
   const p = d.precioActual || 0, ch = d.precioChg24 || 0;

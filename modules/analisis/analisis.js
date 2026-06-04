@@ -243,6 +243,39 @@ function _acumCfgHTML(cfg, plan) {
   <button class="btn btn-outline" style="margin-top:10px;font-size:10px" onclick="acumAddLevel()">+ Agregar nivel</button>`;
 }
 
+function renderAcumPlanner(m) {
+  const cfg  = loadAcumConfig();
+  const plan = calcAcumPlan(m, cfg);
+  return `
+  <div class="sec-head" style="display:flex;justify-content:space-between;align-items:center">
+    <span>📈 Plan de Acumulación Inteligente</span>
+    <button class="acum-cfg-toggle" onclick="acumToggleConfig()">⚙ Configurar</button>
+  </div>
+  <div class="acum-section">
+    <div id="acum-status">${_acumStatusHTML(m, cfg, plan)}</div>
+    <div class="table-wrap" style="margin-top:0" id="acum-table">${_acumTableHTML(plan)}</div>
+    <div id="acum-results">${_acumResultsHTML(m, cfg, plan)}</div>
+    <div class="acum-cfg-panel" id="acum-cfg-panel" style="display:none">
+      <div id="acum-cfg-body">${_acumCfgHTML(cfg, plan)}</div>
+    </div>
+  </div>`;
+}
+
+function _acumRefresh() {
+  const m = getMetrics();
+  if (!m) return;
+  const cfg  = loadAcumConfig();
+  const plan = calcAcumPlan(m, cfg);
+  const st = document.getElementById('acum-status');
+  const tb = document.getElementById('acum-table');
+  const rs = document.getElementById('acum-results');
+  const cb = document.getElementById('acum-cfg-body');
+  if (st) st.innerHTML = _acumStatusHTML(m, cfg, plan);
+  if (tb) tb.innerHTML = _acumTableHTML(plan);
+  if (rs) rs.innerHTML = _acumResultsHTML(m, cfg, plan);
+  if (cb) cb.innerHTML = _acumCfgHTML(cfg, plan);
+}
+
 const _charts = {};
 
 export function init(app) { _app = app; }

@@ -2,6 +2,39 @@ import { getMetrics } from '../../core/engine.js';
 import { fu, fbtc, fpct } from '../../core/utils.js';
 
 let _app = null;
+
+const ACUM_KEY = 'btc-acum-config';
+const ACUM_DEF = {
+  ath: 126100,
+  btcGoal: 10,
+  capitalSource: 'combined', // 'portfolio' | 'onchain' | 'manual' | 'combined'
+  capitalManual: 0,
+  levels: [
+    { drawdown: 10, capitalPct: 5,  active: true  },
+    { drawdown: 20, capitalPct: 8,  active: true  },
+    { drawdown: 30, capitalPct: 10, active: true  },
+    { drawdown: 40, capitalPct: 10, active: true  },
+    { drawdown: 50, capitalPct: 12, active: true  },
+    { drawdown: 55, capitalPct: 10, active: true  },
+    { drawdown: 60, capitalPct: 10, active: true  },
+    { drawdown: 65, capitalPct: 12, active: true  },
+    { drawdown: 70, capitalPct: 15, active: true  },
+    { drawdown: 80, capitalPct: 5,  active: false },
+  ],
+};
+
+function loadAcumConfig() {
+  try {
+    const s = JSON.parse(localStorage.getItem(ACUM_KEY));
+    if (s) return { ...ACUM_DEF, ...s, levels: s.levels || ACUM_DEF.levels };
+  } catch {}
+  return { ...ACUM_DEF, levels: ACUM_DEF.levels.map(l => ({ ...l })) };
+}
+
+function saveAcumConfig(cfg) {
+  localStorage.setItem(ACUM_KEY, JSON.stringify(cfg));
+}
+
 const _charts = {};
 
 export function init(app) { _app = app; }

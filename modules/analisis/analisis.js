@@ -88,6 +88,161 @@ function calcAcumPlan(m, cfg) {
   };
 }
 
+function _acumStatusHTML(m, cfg, plan) {
+  const ddStr = plan.currentDrawdown > 0
+    ? `−${plan.currentDrawdown.toFixed(1)}%`
+    : `+${Math.abs(plan.currentDrawdown).toFixed(1)}% sobre ATH`;
+  const statusColor = plan.status === 'active' ? 'green' : 'amber';
+  const statusText  = plan.status === 'above_breakeven'
+    ? `⚠️ Precio sobre breakeven (${fu(m.breakeven)}). Activación al bajar de ${fu(m.breakeven)}.`
+    : plan.status === 'active'
+    ? `✓ Bajo breakeven — nivel ${plan.activeLevelIdx !== null ? cfg.levels[plan.activeLevelIdx].drawdown + '% activo' : 'activo'}`
+    : '— Portafolio sin datos de breakeven';
+  const btcProg = cfg.btcGoal > 0 ? Math.min(100, (m.btcDispTotal / cfg.btcGoal) * 100).toFixed(1) : 0;
+  const srcLabels = { portfolio: 'Portafolio', onchain: 'On-chain', manual: 'Manual', combined: 'Combinado' };
+  const manualInput = cfg.capitalSource === 'manual'
+    ? `<div style="margin-top:7px"><input class="acum-cfg-input" type="number" value="${cfg.capitalManual || 0}" placeholder="USDT" style="width:110px" onchange="acumSetCapitalManual(this.value)"></div>`
+    : '';
+  return `
+  <div class="acum-status-grid">
+    <div class="acum-status-card">
+      <div class="acum-sc-label">Drawdown desde ATH</div>
+      <div class="acum-sc-value" style="color:var(--gold)">${ddStr}</div>
+      <div class="acum-sc-sub">ATH referencia: ${fu(cfg.ath)}</div>
+    </div>
+    <div class="acum-status-card ${statusColor}">
+      <div class="acum-sc-label">Estado del sistema</div>
+      <div class="acum-sc-value" style="font-size:11px;line-height:1.4;color:${plan.status === 'active' ? 'var(--green)' : 'var(--gold)'}">${statusText}</div>
+    </div>
+    <div class="acum-status-card">
+      <div class="acum-sc-label">Capital disponible</div>
+      <div class="acum-sc-value" style="color:var(--blue)">${fu(plan.capitalEfectivo)}</div>
+      <div class="acum-source-row">
+        ${['portfolio','onchain','manual','combined'].map(s =>
+          `<button class="acum-source-btn${cfg.capitalSource===s?' active':''}" onclick="acumSetCapitalSource('${s}')">${srcLabels[s]}</button>`
+        ).join('')}
+      </div>
+      ${manualInput}
+    </div>
+    <div class="acum-status-card">
+      <div class="acum-sc-label">Progreso al objetivo</div>
+      <div class="acum-sc-value">${fbtc(m.btcDispTotal)} <span style="color:var(--muted);font-size:11px">/ ${cfg.btcGoal} ₿</span></div>
+      <div style="margin-top:8px;height:4px;background:rgba(255,255,255,.07);border-radius:2px;overflow:hidden">
+        <div style="height:100%;width:${btcProg}%;background:var(--green);border-radius:2px"></div>
+      </div>
+      <div class="acum-sc-sub" style="margin-top:4px">Faltan ${fbtc(Math.max(0, cfg.btcGoal - m.btcDispTotal))}</div>
+    </div>
+  </div>`;
+}
+
+function _acumTableHTML(plan) {
+  const rowClass = { active: 'acum-row-active', next: 'acum-row-next', available: 'acum-row-available', off: 'acum-row-off' };
+  const badge    = { active: '● ACTIVO', next: '◎ PRÓXIMO', available: '○ DISPONIBLE', off: '✗ INACTIVO' };
+  const rows = plan.levels.map((l, i) => `
+    <tr class="${rowClass[l.rowStatus] || ''}">
+      <td style="color:var(--muted)">${i + 1}</td>
+      <td style="color:var(--gold);font-weight:600">−${l.drawdown}%</td>
+      <td style="color:var(--gold)">${fu(l.targetPrice)}</td>
+      <td style="color:var(--muted)">${l.capitalPct}%</td>
+      <td style="color:var(--green);font-weight:600">${fu(l.usdtAmount)}</td>
+      <td style="color:var(--blue)">${fbtc(l.btcAmount)}</td>
+      <td><span class="acum-badge ${l.rowStatus}">${badge[l.rowStatus]}</span></td>
+    </tr>`).join('');
+  const t = plan.totals;
+  return `
+  <table class="acum-table">
+    <thead><tr>
+      <th>#</th><th>Drawdown</th><th>Precio objetivo</th>
+      <th>% capital</th><th>USDT</th><th>BTC estimado</th><th>Estado</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr>
+      <td colspan="3" style="color:var(--muted);font-size:10px">TOTAL (${t.activeCount} activos)</td>
+      <td style="color:var(--text)">${t.pctAllocated}%</td>
+      <td style="color:var(--green);font-weight:700">${fu(t.usdtPlan)}</td>
+      <td style="color:var(--blue);font-weight:700">${fbtc(t.btcPlan)}</td>
+      <td></td>
+    </tr></tfoot>
+  </table>`;
+}
+
+function _acumResultsHTML(m, cfg, plan) {
+  const gapClass = plan.btcGoalGap > 0 ? 'gap' : 'surplus';
+  const gapContent = plan.btcGoalGap > 0
+    ? `<div class="acum-result-value" style="color:var(--red)">${fu(plan.capitalNeeded)}</div>
+       <div class="acum-result-sub">para llegar a ${cfg.btcGoal} ₿ (+${fbtc(plan.btcGoalGap)} ₿ faltantes)</div>`
+    : `<div class="acum-result-value" style="color:var(--green)">Objetivo cubierto</div>
+       <div class="acum-result-sub">Superávit ${fbtc(Math.abs(plan.btcGoalGap))} ₿</div>`;
+  return `
+  <div class="acum-results">
+    <div class="acum-result-card">
+      <div class="acum-result-label">BTC acumulado (plan completo)</div>
+      <div class="acum-result-value" style="color:var(--blue)">${fbtc(plan.btcAfterPlan)}</div>
+      <div class="acum-result-sub">actual + todos los niveles activos</div>
+    </div>
+    <div class="acum-result-card">
+      <div class="acum-result-label">Breakeven blended resultante</div>
+      <div class="acum-result-value" style="color:var(--gold)">${fu(plan.blendedBE)}</div>
+      <div class="acum-result-sub">vs breakeven actual ${fu(m.breakeven)}</div>
+    </div>
+    <div class="acum-result-card ${gapClass}">
+      <div class="acum-result-label">Capital adicional para objetivo</div>
+      ${gapContent}
+    </div>
+  </div>`;
+}
+
+function _acumCfgHTML(cfg, plan) {
+  const pct = plan.totals.pctAllocated;
+  const allocClass = pct > 100 ? 'over' : pct > 90 ? 'warn' : '';
+  const allocColor = pct > 100 ? 'var(--red)' : pct > 90 ? 'var(--gold)' : 'var(--green)';
+  const nOptions = [3, 4, 5, 6, 8, 10];
+  const levelRows = cfg.levels.map((l, i) => `
+    <tr>
+      <td><input class="acum-level-input" type="number" min="1" max="99" value="${l.drawdown}"
+          onchange="acumUpdateLevelDrawdown(${i}, this.value)">%</td>
+      <td>${fu(cfg.ath * (1 - l.drawdown / 100))}</td>
+      <td><input class="acum-level-input" type="number" min="0" max="100" value="${l.capitalPct}"
+          onchange="acumUpdateLevelPct(${i}, this.value)">%</td>
+      <td>
+        <label class="acum-toggle" onclick="acumToggleLevel(${i})">
+          <span class="acum-toggle-track${l.active ? ' on' : ''}"><span class="acum-toggle-dot"></span></span>
+          ${l.active ? 'On' : 'Off'}
+        </label>
+      </td>
+      <td><button class="acum-remove-btn" onclick="acumRemoveLevel(${i})">×</button></td>
+    </tr>`).join('');
+  return `
+  <div class="acum-cfg-row">
+    <span class="acum-cfg-label">ATH referencia</span>
+    <input class="acum-cfg-input" type="number" value="${cfg.ath}" onchange="acumSetAth(this.value)">
+  </div>
+  <div class="acum-cfg-row">
+    <span class="acum-cfg-label">Objetivo BTC</span>
+    <input class="acum-cfg-input" type="number" value="${cfg.btcGoal}" onchange="acumSetGoal(this.value)">
+  </div>
+  <div class="acum-cfg-row">
+    <span class="acum-cfg-label">Nro. de niveles</span>
+    <div class="acum-n-pills">
+      ${nOptions.map(n => `<button class="acum-n-pill${cfg.levels.length === n ? ' active' : ''}" onclick="acumSetNumLevels(${n})">${n}</button>`).join('')}
+    </div>
+  </div>
+  <div class="acum-alloc-bar-wrap">
+    <div class="acum-alloc-label">
+      <span>Capital asignado</span>
+      <span style="color:${allocColor};font-weight:700">${pct}% — ${fu(plan.totals.usdtPlan)}</span>
+    </div>
+    <div class="acum-alloc-track">
+      <div class="acum-alloc-fill ${allocClass}" style="width:${Math.min(100, pct)}%"></div>
+    </div>
+  </div>
+  <table class="acum-levels-table">
+    <thead><tr><th>Drawdown %</th><th>Precio objetivo</th><th>% Capital</th><th>Activo</th><th></th></tr></thead>
+    <tbody>${levelRows}</tbody>
+  </table>
+  <button class="btn btn-outline" style="margin-top:10px;font-size:10px" onclick="acumAddLevel()">+ Agregar nivel</button>`;
+}
+
 const _charts = {};
 
 export function init(app) { _app = app; }

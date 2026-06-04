@@ -475,3 +475,102 @@ export function render() {
     }
   });
 }
+
+window.acumToggleConfig = function() {
+  const p = document.getElementById('acum-cfg-panel');
+  if (!p) return;
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+};
+
+window.acumSetCapitalSource = function(source) {
+  const cfg = loadAcumConfig();
+  cfg.capitalSource = source;
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};
+
+window.acumSetCapitalManual = function(value) {
+  const v = parseFloat(value);
+  if (isNaN(v) || v < 0) return;
+  const cfg = loadAcumConfig();
+  cfg.capitalManual = v;
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};
+
+window.acumSetAth = function(value) {
+  const v = parseFloat(value);
+  if (!v || v <= 0) return;
+  const cfg = loadAcumConfig();
+  cfg.ath = v;
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};
+
+window.acumSetGoal = function(value) {
+  const v = parseFloat(value);
+  if (!v || v <= 0) return;
+  const cfg = loadAcumConfig();
+  cfg.btcGoal = v;
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};
+
+window.acumSetNumLevels = function(n) {
+  const cfg = loadAcumConfig();
+  if (cfg.levels.length < n) {
+    while (cfg.levels.length < n) {
+      const last = cfg.levels[cfg.levels.length - 1] || { drawdown: 0, capitalPct: 5 };
+      const newDrawdown = Math.min(99, last.drawdown + 5);
+      cfg.levels.push({ drawdown: newDrawdown, capitalPct: 5, active: true });
+    }
+  } else {
+    cfg.levels = cfg.levels.slice(0, n);
+  }
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};
+
+window.acumToggleLevel = function(idx) {
+  const cfg = loadAcumConfig();
+  if (!cfg.levels[idx]) return;
+  cfg.levels[idx].active = !cfg.levels[idx].active;
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};
+
+window.acumUpdateLevelDrawdown = function(idx, value) {
+  const v = parseInt(value, 10);
+  if (!v || v <= 0 || v >= 100) return;
+  const cfg = loadAcumConfig();
+  if (!cfg.levels[idx]) return;
+  cfg.levels[idx].drawdown = v;
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};
+
+window.acumUpdateLevelPct = function(idx, value) {
+  const v = parseFloat(value);
+  if (isNaN(v) || v < 0) return;
+  const cfg = loadAcumConfig();
+  if (!cfg.levels[idx]) return;
+  cfg.levels[idx].capitalPct = v;
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};
+
+window.acumRemoveLevel = function(idx) {
+  const cfg = loadAcumConfig();
+  cfg.levels.splice(idx, 1);
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};
+
+window.acumAddLevel = function() {
+  const cfg = loadAcumConfig();
+  const last = cfg.levels[cfg.levels.length - 1] || { drawdown: 0, capitalPct: 5 };
+  const newDrawdown = Math.min(99, last.drawdown + 5);
+  cfg.levels.push({ drawdown: newDrawdown, capitalPct: 5, active: true });
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};

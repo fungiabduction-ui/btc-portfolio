@@ -35,6 +35,59 @@ function saveAcumConfig(cfg) {
   localStorage.setItem(ACUM_KEY, JSON.stringify(cfg));
 }
 
+function calcAcumPlan(m, cfg) {
+  const oc = window.ocGlobalData;
+  let capitalEfectivo;
+  switch (cfg.capitalSource) {
+    case 'portfolio': capitalEfectivo = Math.max(0, m.usdtLibre); break;
+    case 'onchain':   capitalEfectivo = oc?.stableUSD || 0; break;
+    case 'manual':    capitalEfectivo = cfg.capitalManual || 0; break;
+    default:          capitalEfectivo = Math.max(0, m.usdtLibre) + (oc?.stableUSD || 0);
+  }
+
+  const currentDrawdown = cfg.ath > 0 ? (cfg.ath - m.precio) / cfg.ath * 100 : 0;
+  const aboveBreakeven  = !m.breakeven || m.precio >= m.breakeven;
+
+  const levels = cfg.levels.map(l => {
+    const targetPrice = cfg.ath * (1 - l.drawdown / 100);
+    const usdtAmount  = capitalEfectivo * l.capitalPct / 100;
+    const btcAmount   = targetPrice > 0 ? usdtAmount / targetPrice : 0;
+    let rowStatus;
+    if (!l.active)           rowStatus = 'off';
+    else if (aboveBreakeven) rowStatus = 'available';
+    else if (targetPrice >= m.precio) rowStatus = 'active';
+    else                     rowStatus = 'next';
+    return { ...l, targetPrice, usdtAmount, btcAmount, rowStatus };
+  });
+
+  const actives      = levels.filter(l => l.active);
+  const totalUsdt    = actives.reduce((s, l) => s + l.usdtAmount, 0);
+  const totalBtc     = actives.reduce((s, l) => s + l.btcAmount,  0);
+  const pctAllocated = actives.reduce((s, l) => s + l.capitalPct, 0);
+
+  const invActiva    = (m.breakeven || 0) * (m.btcDispTotal || 0);
+  const btcAfterPlan = (m.btcDispTotal || 0) + totalBtc;
+  const blendedBE    = btcAfterPlan > 0 ? (invActiva + totalUsdt) / btcAfterPlan : 0;
+
+  const btcGoalGap    = cfg.btcGoal - btcAfterPlan;
+  const avgPlanPrice  = totalBtc > 0 ? totalUsdt / totalBtc : m.precio;
+  const capitalNeeded = btcGoalGap > 0 ? btcGoalGap * avgPlanPrice : 0;
+
+  const status = !m.breakeven ? 'no_data'
+    : aboveBreakeven ? 'above_breakeven' : 'active';
+
+  const activeLevelIdx = levels.reduce((best, l, i) =>
+    l.rowStatus === 'active' && (best === null || l.drawdown > levels[best].drawdown) ? i : best
+  , null);
+
+  return {
+    capitalEfectivo, currentDrawdown, status, activeLevelIdx,
+    levels,
+    totals: { usdtPlan: totalUsdt, btcPlan: totalBtc, pctAllocated, activeCount: actives.length },
+    blendedBE, btcAfterPlan, btcGoalGap, capitalNeeded,
+  };
+}
+
 const _charts = {};
 
 export function init(app) { _app = app; }

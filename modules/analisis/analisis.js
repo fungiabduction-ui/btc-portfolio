@@ -408,6 +408,8 @@ export function render() {
     <canvas id="chart-proy" height="80"></canvas>
   </div>`;
 
+  html += renderAcumPlanner(m);
+
   el.innerHTML = html;
 
   // Chart PNL por lote

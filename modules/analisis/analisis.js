@@ -408,9 +408,13 @@ export function render() {
     <canvas id="chart-proy" height="80"></canvas>
   </div>`;
 
-  html += renderAcumPlanner(m);
-
-  el.innerHTML = html;
+  el.innerHTML = `
+  <div class="analisis-subtabs">
+    <button class="analisis-subtab active" onclick="analisisShowTab('dashboard',this)">📊 Análisis</button>
+    <button class="analisis-subtab" onclick="analisisShowTab('acum',this)">📈 Plan de Acumulación</button>
+  </div>
+  <div id="analisis-sub-dashboard">${html}</div>
+  <div id="analisis-sub-acum" style="display:none"></div>`;
 
   // Chart PNL por lote
   const lotesData = m.lotesActivos.slice(0, 12);
@@ -476,7 +480,22 @@ export function render() {
       }
     }
   });
+
+  // Render acum planner into its sub-tab (isolated so errors don't break dashboard)
+  try {
+    const acumEl = document.getElementById('analisis-sub-acum');
+    if (acumEl) acumEl.innerHTML = renderAcumPlanner(m);
+  } catch(e) { console.error('acum planner error:', e); }
 }
+
+window.analisisShowTab = function(tab, btn) {
+  document.querySelectorAll('.analisis-subtab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const dash = document.getElementById('analisis-sub-dashboard');
+  const acum = document.getElementById('analisis-sub-acum');
+  if (dash) dash.style.display = tab === 'dashboard' ? '' : 'none';
+  if (acum) acum.style.display = tab === 'acum' ? '' : 'none';
+};
 
 window.acumToggleConfig = function() {
   const p = document.getElementById('acum-cfg-panel');

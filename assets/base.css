@@ -347,6 +347,12 @@ tfoot td:first-child,tfoot td:nth-child(2){text-align:left}
 .oc-score-bar{height:6px;background:var(--bg3);border-radius:3px;overflow:hidden;margin-top:4px}
 .oc-score-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--red),var(--gold),var(--green));transition:width .8s cubic-bezier(.4,0,.2,1)}
 
+/* ── Análisis sub-tabs ───────────────────────────────────────────── */
+.analisis-subtabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+.analisis-subtab { background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); font-family: var(--font); font-size: 11px; font-weight: 600; padding: 8px 14px; cursor: pointer; transition: all .15s; margin-bottom: -1px; letter-spacing: .3px; }
+.analisis-subtab:hover { color: var(--text); }
+.analisis-subtab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
 /* ── Acumulación Inteligente ─────────────────────────────────────── */
 .acum-section { margin-bottom: 32px; }
 .acum-cfg-toggle { background: var(--bg3); border: 1px solid var(--border); color: var(--muted); font-family: var(--font); font-size: 10px; padding: 3px 9px; border-radius: var(--radius-sm); cursor: pointer; transition: all .15s; }

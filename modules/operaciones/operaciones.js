@@ -64,7 +64,7 @@ function prevC() {
   const pc = parseFloat(document.getElementById('c-pc').value) || 0;
   const fee = parseFloat(document.getElementById('c-fee').value) || 0.035;
   const prev = document.getElementById('prev-c');
-  if (!inv || !pc) { prev.style.display = 'none'; return; }
+  if (!(inv > 0) || !(pc > 0)) { prev.style.display = 'none'; return; }
   const feeV = inv * (fee / 100), invNeta = inv - feeV, btcNeto = invNeta / pc;
   prev.style.display = 'block';
   prev.innerHTML = `Fee: <b style="color:var(--red)">${fu(feeV)}</b> &nbsp;|&nbsp; Inv. Neta: <b style="color:var(--gold)">${fu(invNeta)}</b> &nbsp;|&nbsp; BTC neto: <b style="color:var(--green)">${fbtc(btcNeto)}</b>`;
@@ -77,7 +77,7 @@ function regCompra() {
   const fee = parseFloat(document.getElementById('c-fee').value) || 0.035;
   const exch = document.getElementById('c-exch').value || 'BINGX';
   const ord = document.getElementById('c-ord').value || '';
-  if (!inv || !pc) { sN('Completá inversión y precio', 'err'); return; }
+  if (!(inv > 0) || !(pc > 0)) { sN('Inversión y precio deben ser mayores a 0', 'err'); return; }
   const feeV = inv * (fee / 100), invNeta = inv - feeV, btcNeto = invNeta / pc;
   const d = getData() || emptyData();
   const lote = {
@@ -113,7 +113,7 @@ function prevV() {
   const fee  = parseFloat(document.getElementById('v-fee').value) || 0.035;
   const prev = document.getElementById('prev-v');
   const btnReg = document.getElementById('btn-reg-venta');
-  if (!btcV || !pv) { prev.style.display = 'none'; return; }
+  if (!(btcV > 0) || !(pv > 0)) { prev.style.display = 'none'; return; }
 
   if (modo === 'fifo') {
     const res = calcFIFO(btcV, pv, fee / 100);
@@ -179,7 +179,7 @@ function regVenta() {
   const pv    = parseFloat(document.getElementById('v-pv').value) || 0;
   const fee   = parseFloat(document.getElementById('v-fee').value) || 0.035;
   const nota  = document.getElementById('v-nota').value || '';
-  if (!btcV || !pv) { sN('Completá BTC y precio', 'err'); return; }
+  if (!(btcV > 0) || !(pv > 0)) { sN('BTC y precio deben ser mayores a 0', 'err'); return; }
 
   const d = getData() || emptyData();
   let ventaObj;
@@ -251,7 +251,7 @@ function regRetiro() {
   const fecha = document.getElementById('r-fecha').value || hoy();
   const monto = parseFloat(document.getElementById('r-monto').value) || 0;
   const nota = document.getElementById('r-nota').value || '';
-  if (!ventaId || !monto) { sN('Completá todos los campos', 'err'); return; }
+  if (!ventaId || !(monto > 0)) { sN('El monto debe ser mayor a 0', 'err'); return; }
   const m = getMetrics();
   if (!m) { return; }
   if (monto > m.usdtLibre + 0.05) { sN(`Supera tu líquido total (${fu(m.usdtLibre)})`, 'err'); return; }

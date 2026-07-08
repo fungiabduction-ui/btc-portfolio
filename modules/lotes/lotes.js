@@ -91,7 +91,7 @@ export function render() {
   });
 
   html += `</tbody><tfoot><tr>
-    <td colspan="2">TOTAL (${m.lotesActivos.length})</td><td>—</td>
+    <td colspan="2">TOTAL (${m.lotesActivos.length})</td><td>—</td><td>—</td>
     <td>${fu(m.invTotal)}</td><td class="mu">${fu(m.feeComprasTotal)}</td>
     <td>${fu(m.invNetaTotal)}</td><td>—</td>
     <td class="mu">${fbtc(m.btcNetoTotal)}</td>

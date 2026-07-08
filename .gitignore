@@ -19,3 +19,6 @@ OLD/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Estado interno de Claude Code, no es parte del proyecto
+.superpowers/

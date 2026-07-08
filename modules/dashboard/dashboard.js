@@ -247,11 +247,11 @@ export function render() {
 
   // 2. On-Chain (condicional)
   const d = window.ocGlobalData;
-  if (d && d.valid) {
+  if (d && (d.valid || d.partial)) {
     const diffUsd = d.totalUSD - m.portafolio;
     const diffBtc = d.totalBTC - m.btcDispTotal;
     html += `<div class="dash-section">
-      <div class="dash-section-title">🔎 Liquidez On-Chain</div>
+      <div class="dash-section-title">🔎 Liquidez On-Chain${d.partial ? ` <span style="color:var(--red);font-size:10px;font-weight:400">⚠ escaneo parcial — falló: ${d.failedWallets.join(', ')}</span>` : ''}</div>
       <div class="dash-metric-grid">
         <div class="dash-metric"><div class="dash-metric-icon">💰</div><div class="dash-metric-label">Portfolio Total</div><div class="dash-metric-value" style="color:var(--gold)">${fu(d.totalUSD)}</div><div class="dash-metric-sub" style="color:${diffUsd>=0?'var(--green)':'var(--red)'}">Δ ${diffUsd>=0?'+':''}$${Math.abs(diffUsd).toFixed(0)}</div></div>
         <div class="dash-metric"><div class="dash-metric-icon">🏦</div><div class="dash-metric-label">Stablecoins</div><div class="dash-metric-value" style="color:var(--blue)">${fu(d.stableUSD)}</div><div class="dash-metric-sub">${d.wallets} wallets</div></div>

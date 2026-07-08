@@ -305,8 +305,14 @@ async function ocScanAll() {
   const totalBTC  = results.reduce((s, r) => s + (r.balances || []).filter(b => b.symbol === 'BTC').reduce((ss, b) => ss + (b.amount || 0), 0), 0);
   const stableUSD = results.reduce((s,r)=>s+(r.stables||[]).reduce((ss,b)=>ss+((b.amount||0)*(b.price||0)),0),0);
   const totalTxs  = results.filter(r=>r.conn==='bitcoin').reduce((s,r)=>s+(r.btcRaw?.txCount||0),0);
+  const failedWallets = results.filter(r => r.error).map(r => r.label || r.addr);
 
-  window.ocGlobalData = { valid: true, totalUSD, totalBTC, stableUSD, totalTxs, wallets: results.length };
+  window.ocGlobalData = {
+    valid: failedWallets.length === 0,
+    partial: failedWallets.length > 0,
+    failedWallets,
+    totalUSD, totalBTC, stableUSD, totalTxs, wallets: results.length,
+  };
 
   const threshElem = document.getElementById('oc-threshold');
   const threshold = (threshElem ? parseFloat(threshElem.value) : 500) || 500;

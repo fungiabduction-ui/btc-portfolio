@@ -40,7 +40,7 @@ function calcAcumPlan(m, cfg) {
   let capitalEfectivo;
   switch (cfg.capitalSource) {
     case 'portfolio': capitalEfectivo = Math.max(0, m.usdtLibre); break;
-    case 'onchain':   capitalEfectivo = oc?.stableUSD || 0; break;
+    case 'onchain':   capitalEfectivo = (oc?.valid || oc?.partial) ? (oc.stableUSD || 0) : 0; break;
     case 'manual':    capitalEfectivo = cfg.capitalManual || 0; break;
     default:          capitalEfectivo = Math.max(0, m.usdtLibre) + (oc?.stableUSD || 0);
   }
@@ -333,12 +333,12 @@ export function render() {
   </div>`;
 
   const d = window.ocGlobalData;
-  if (d && d.valid) {
+  if (d && (d.valid || d.partial)) {
     const diffUsd    = d.totalUSD - m.portafolio;
     const diffBtc    = d.totalBTC - m.btcDispTotal;
     const diffStables = d.stableUSD - m.usdtLibre;
 
-    html += `<div class="sec-head"><span>🔎 Comparativa On-Chain vs Local</span></div>
+    html += `<div class="sec-head"><span>🔎 Comparativa On-Chain vs Local${d.partial ? ` <span style="color:var(--red);font-size:10px;font-weight:400">⚠ escaneo parcial — falló: ${d.failedWallets.join(', ')}</span>` : ''}</span></div>
     <div class="oc-kpi-row" style="margin-bottom:24px">
       <div class="oc-kpi gold">
         <div class="oc-kpi-label">💰 Portfolio Total</div>

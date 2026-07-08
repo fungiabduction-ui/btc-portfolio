@@ -1,4 +1,4 @@
-import { getData, saveData, emptyData } from '../../core/store.js';
+import { getData, saveData, emptyData, nextLoteId, nextVentaId, nextRetiroId } from '../../core/store.js';
 import { getMetrics, invalidateCache, calcFIFO } from '../../core/engine.js';
 import { fu, fbtc, fpct, hoy, d2s, sN } from '../../core/utils.js';
 
@@ -6,23 +6,6 @@ let _app = null;
 export function init(app) { _app = app; }
 export function destroy() {}
 export function render() {}  // Operaciones HTML is static in index.html
-
-// --- ID generators ---
-function nLId() {
-  const ls = getData()?.lotes || [];
-  if (!ls.length) return 'BL-001';
-  return 'BL-' + String(Math.max(...ls.map(l => parseInt(l.id.replace('BL-', '')) || 0)) + 1).padStart(3, '0');
-}
-function nVId() {
-  const vs = getData()?.ventas || [];
-  if (!vs.length) return 'V-001';
-  return 'V-' + String(Math.max(...vs.map(v => parseInt(v.id.replace('V-', '')) || 0)) + 1).padStart(3, '0');
-}
-function nRId() {
-  const rs = getData()?.retiros || [];
-  if (!rs.length) return 'R-001';
-  return 'R-' + String(Math.max(...rs.map(r => parseInt(r.id.replace('R-', '')) || 0)) + 1).padStart(3, '0');
-}
 
 function usarPctC(pct) {
   const m = getMetrics(); if (!m) return;
@@ -96,11 +79,11 @@ function regCompra() {
   const ord = document.getElementById('c-ord').value || '';
   if (!inv || !pc) { sN('Completá inversión y precio', 'err'); return; }
   const feeV = inv * (fee / 100), invNeta = inv - feeV, btcNeto = invNeta / pc;
+  const d = getData() || emptyData();
   const lote = {
-    id: nLId(), fecha, fechaDisplay: d2s(fecha), exchange: exch,
+    id: nextLoteId(d), fecha, fechaDisplay: d2s(fecha), exchange: exch,
     inversion: inv, fee: feeV, invNeta, precioCompra: pc, btcNeto, orden: ord, nota: '', ts: Date.now()
   };
-  const d = getData() || emptyData();
   d.lotes.push(lote);
   saveData(d);
   _app.onDataChanged();
@@ -198,6 +181,7 @@ function regVenta() {
   const nota  = document.getElementById('v-nota').value || '';
   if (!btcV || !pv) { sN('Completá BTC y precio', 'err'); return; }
 
+  const d = getData() || emptyData();
   let ventaObj;
   const bruto = btcV * pv, feeV = bruto * (fee / 100), neto = bruto - feeV;
 
@@ -205,7 +189,7 @@ function regVenta() {
     const res = calcFIFO(btcV, pv, fee / 100);
     if (res.error) { sN(res.error, 'err'); return; }
     ventaObj = {
-      id: nVId(), fecha, fechaDisplay: d2s(fecha),
+      id: nextVentaId(d), fecha, fechaDisplay: d2s(fecha),
       modo: 'fifo', loteId: null,
       btcVendido: btcV, precioVenta: pv, feePct: fee / 100, nota, ts: Date.now(),
       lotesConsumidos: res.lotesConsumidos
@@ -218,13 +202,12 @@ function regVenta() {
     if (!lote) { sN('Lote no encontrado', 'err'); return; }
     if (btcV > lote.btcDisponible + 0.000001) { sN(`Máximo: ${fbtc(lote.btcDisponible)}`, 'err'); return; }
     ventaObj = {
-      id: nVId(), fecha, fechaDisplay: d2s(fecha),
+      id: nextVentaId(d), fecha, fechaDisplay: d2s(fecha),
       modo: 'manual', loteId, btcVendido: btcV,
       precioVenta: pv, feePct: fee / 100, nota, ts: Date.now()
     };
   }
 
-  const d = getData() || emptyData();
   d.ventas.push(ventaObj);
   saveData(d);
   _app.onDataChanged();
@@ -272,9 +255,9 @@ function regRetiro() {
   const m = getMetrics();
   if (!m) { return; }
   if (monto > m.usdtLibre + 0.05) { sN(`Supera tu líquido total (${fu(m.usdtLibre)})`, 'err'); return; }
-  const retiro = { id: nRId(), fecha, fechaDisplay: d2s(fecha), ventaId, montoUsdt: monto, nota, ts: Date.now() };
   const d = getData() || emptyData();
   d.retiros = d.retiros || [];
+  const retiro = { id: nextRetiroId(d), fecha, fechaDisplay: d2s(fecha), ventaId, montoUsdt: monto, nota, ts: Date.now() };
   d.retiros.push(retiro);
   saveData(d);
   _app.onDataChanged();

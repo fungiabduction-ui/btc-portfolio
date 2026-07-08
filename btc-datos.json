@@ -1,0 +1,276 @@
+{
+  "lotes": [
+    {
+      "id": "BL-001",
+      "fecha": "2024-01-23",
+      "fechaDisplay": "23/1/2024",
+      "exchange": "BINGX",
+      "inversion": 67150,
+      "fee": 23.5025,
+      "invNeta": 67126.4975,
+      "precioCompra": 39500,
+      "btcNeto": 1.699405,
+      "orden": "1749209222228213760",
+      "nota": "",
+      "ts": 1705968000000,
+      "descontado": false
+    },
+    {
+      "id": "BL-002",
+      "fecha": "2024-03-20",
+      "fechaDisplay": "20/3/2024",
+      "exchange": "BINGX",
+      "inversion": 15349.93,
+      "fee": 5.3724755,
+      "invNeta": 15344.55752,
+      "precioCompra": 62050,
+      "btcNeto": 0.2472934331,
+      "orden": "1770098394941882368",
+      "nota": "",
+      "ts": 1710892800000
+    },
+    {
+      "id": "BL-003",
+      "fecha": "2024-04-14",
+      "fechaDisplay": "14/4/2024",
+      "exchange": "BINGX",
+      "inversion": 22999.44,
+      "fee": 8.049804,
+      "invNeta": 22991.3902,
+      "precioCompra": 61000,
+      "btcNeto": 0.376908036,
+      "orden": "1777553304285347840",
+      "nota": "",
+      "ts": 1713052800000
+    },
+    {
+      "id": "BL-004",
+      "fecha": "2024-05-01",
+      "fechaDisplay": "1/5/2024",
+      "exchange": "BINGX",
+      "inversion": 15000,
+      "fee": 5.25,
+      "invNeta": 14994.75,
+      "precioCompra": 57500,
+      "btcNeto": 0.26086,
+      "orden": "1785314264697798656",
+      "nota": "",
+      "ts": 1714521600000,
+      "descontado": false
+    },
+    {
+      "id": "BL-005",
+      "fecha": "2024-05-01",
+      "fechaDisplay": "1/5/2024",
+      "exchange": "BINGX",
+      "inversion": 25999.800000000003,
+      "fee": 9.09993,
+      "invNeta": 25990.70007,
+      "precioCompra": 57500,
+      "btcNeto": 0.4520121751,
+      "orden": "1785314264697798656",
+      "nota": "",
+      "ts": 1714521600000
+    },
+    {
+      "id": "BL-006",
+      "fecha": "2024-10-01",
+      "fechaDisplay": "1/10/2024",
+      "exchange": "BINGX",
+      "inversion": 63720.99,
+      "fee": 22.3023465,
+      "invNeta": 63698.68765,
+      "precioCompra": 62300,
+      "btcNeto": 1.022450845,
+      "orden": "1840957892333666304",
+      "nota": "",
+      "ts": 1727740800000
+    },
+    {
+      "id": "BL-007",
+      "fecha": "2024-10-10",
+      "fechaDisplay": "10/10/2024",
+      "exchange": "BINGX",
+      "inversion": 48566.09,
+      "fee": 16.9981315,
+      "invNeta": 48549.09187,
+      "precioCompra": 60000,
+      "btcNeto": 0.8091515311,
+      "orden": "1844374124755943424",
+      "nota": "",
+      "ts": 1728518400000
+    },
+    {
+      "id": "BL-008",
+      "fecha": "2025-10-30",
+      "fechaDisplay": "30/10/2025",
+      "exchange": "BINGX",
+      "inversion": 1053.95,
+      "fee": 0.3688825,
+      "invNeta": 1053.581118,
+      "precioCompra": 107000,
+      "btcNeto": 0.0098465525,
+      "orden": "30OCT2025",
+      "nota": "",
+      "ts": 1761782400000
+    },
+    {
+      "id": "BL-009",
+      "fecha": "2025-11-05",
+      "fechaDisplay": "5/11/2025",
+      "exchange": "BINGX",
+      "inversion": 30428.8,
+      "fee": 10.65008,
+      "invNeta": 30418.14992,
+      "precioCompra": 100000,
+      "btcNeto": 0.3041814992,
+      "orden": "05NOV2025",
+      "nota": "",
+      "ts": 1762300800000
+    }
+  ],
+  "ventas": [
+    {
+      "id": "V-001",
+      "fecha": "2025-07-14",
+      "fechaDisplay": "14/7/2025",
+      "loteId": "BL-004",
+      "btcVendido": 0.26086,
+      "precioVenta": 119693.66,
+      "feePct": 0.00035,
+      "nota": "",
+      "ts": 1752451200000,
+      "descontado": false
+    },
+    {
+      "id": "V-002",
+      "fecha": "2025-08-11",
+      "fechaDisplay": "11/8/2025",
+      "loteId": "BL-001",
+      "btcVendido": 1.699405,
+      "precioVenta": 125000,
+      "feePct": 0.00035,
+      "nota": "",
+      "ts": 1754870400000
+    },
+    {
+      "id": "V-003",
+      "fecha": "2025-08-11",
+      "fechaDisplay": "11/8/2025",
+      "loteId": "BL-002",
+      "btcVendido": 0.2472934331,
+      "precioVenta": 125000,
+      "feePct": 0.00035,
+      "nota": "",
+      "ts": 1754870400000
+    },
+    {
+      "id": "V-004",
+      "fecha": "2025-08-11",
+      "fechaDisplay": "11/8/2025",
+      "loteId": "BL-003",
+      "btcVendido": 0.376908036,
+      "precioVenta": 125000,
+      "feePct": 0.00035,
+      "nota": "",
+      "ts": 1754870400000
+    },
+    {
+      "id": "V-005",
+      "fecha": "2025-08-11",
+      "fechaDisplay": "11/8/2025",
+      "loteId": "BL-005",
+      "btcVendido": 0.34402554699999977,
+      "precioVenta": 125000,
+      "feePct": 0.00035,
+      "nota": "",
+      "ts": 1754870400000
+    },
+    {
+      "id": "V-006",
+      "fecha": "2026-05-05",
+      "fechaDisplay": "5/5/2026",
+      "modo": "fifo",
+      "loteId": null,
+      "btcVendido": 1.3,
+      "precioVenta": 81500,
+      "feePct": 0.00035,
+      "nota": "BingX orden 2050663638187900928",
+      "ts": 1777939200000,
+      "lotesConsumidos": [
+        {
+          "loteId": "BL-005",
+          "btcConsumido": 0.10798662810000026,
+          "costoBase": 6209.231116168093,
+          "ganancia": 2588.598755415377,
+          "roi": 0.4168952172959026
+        },
+        {
+          "loteId": "BL-006",
+          "btcConsumido": 1.022450845,
+          "costoBase": 63698.68765,
+          "ganancia": 19601.890807146374,
+          "roi": 0.30772833052466153
+        },
+        {
+          "loteId": "BL-007",
+          "btcConsumido": 0.16956252689999984,
+          "costoBase": 10173.751614838213,
+          "ganancia": 3640.757556431954,
+          "roi": 0.35785791655479204
+        }
+      ]
+    }
+  ],
+  "precioActual": 59578.01,
+  "precioAnterior": 59590,
+  "precioHigh24": 63978,
+  "precioLow24": 59130.91,
+  "vol24": 3086183957.1814384,
+  "precioChg24": -6.794,
+  "updatedAt": "2026-06-05T19:33:04.584Z",
+  "retiros": [
+    {
+      "id": "R-001",
+      "fecha": "2026-03-28",
+      "fechaDisplay": "28/3/2026",
+      "ventaId": "V-001",
+      "montoUsdt": 31212.36,
+      "nota": "",
+      "ts": 1774741455150
+    }
+  ],
+  "_ocWallets": [
+    {
+      "addr": "gvhCVNrSHnnYLSzVxisID9DIBCZ5InxiD2G6hXMWjVxZ9eXHPIq8QIXlndiQ0yZBtTe20hwrWGSclkAmoSBIA",
+      "label": "BingX",
+      "conn": "bingx"
+    },
+    {
+      "addr": "0xdb4F10A01884528e0D8d286ecB2f2EC69c339370",
+      "label": "Trezor BSC",
+      "conn": "binancesmartchain",
+      "hiddenTokens": []
+    },
+    {
+      "addr": "zpub6qe5TK4TK1VAkxtBJLM7Mez3CFeRsiU5KyeGuGwK1nRFEWmr4FEauJFiWMzG3d7cZhi5fFaWa2oqFyVujNSD29ew7EYv8yrneNpHfCoUJSL",
+      "label": "WE",
+      "conn": "bitcoin"
+    },
+    {
+      "addr": "zpub6rJdS6f9YMEXXTdiYZd1bociX64JLuvhmW72QH1inLyi5bHmSAfVXzCNn4cjV2bAevUb9RVEXEH835dyqeAVo1Aw8bcZEjKLWLvWdrkHL8h",
+      "label": "WO1",
+      "conn": "bitcoin"
+    },
+    {
+      "addr": "zpub6rgqJngQWZhViR18GVnV8kGbLMG4TsMhxyWqSZZwTNmpA8oChKpreSkn5puNPAQ1pFpm8aoWaBtUHx4KrzdAwc8fZw2roU2h97ADho8PyWt",
+      "label": "WO2",
+      "conn": "bitcoin"
+    },
+    {
+      "addr": "zpub6qPG9bUzDypGgj2Y7nx9EbvbEH3TRxEiBaaSi6kRdY9Tai9mWT8yLiJQehgm35PMmduKfSRp9bvDCx6xXv4c8YJcaohh1PZzf9Hy7JWazsS",
+      "label": "WO3",
+      "conn": "bitcoin"
+    }
+  ]
+}

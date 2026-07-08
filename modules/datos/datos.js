@@ -211,7 +211,7 @@ function importarJSON(input) {
       if (_app && typeof _app.onDataChanged === 'function') _app.onDataChanged();
       if (hasWalletsField && d._ocWallets.length) setTimeout(() => { if (typeof window.ocScanAll === 'function') window.ocScanAll(); }, 300);
       const walletMsg = hasWalletsField ? ` · ${d._ocWallets.length} wallets on-chain` : '';
-      const acumMsg = hasAcumField && d._acumConfig ? ' · plan de acumulación' : '';
+      const acumMsg = hasAcumField && d._acumConfig && typeof d._acumConfig === 'object' ? ' · plan de acumulación' : '';
       const msg = `✅ ${d.lotes.length} lotes · ${(d.ventas||[]).length} ventas · ${(d.retiros||[]).length} retiros${walletMsg}${acumMsg} importados`;
       if (st) { st.style.color = 'var(--green)'; st.textContent = msg; }
       sN('JSON importado', 'ok');

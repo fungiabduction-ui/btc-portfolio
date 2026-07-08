@@ -32,6 +32,7 @@ function ghLoadConfig(){
   if(tf&&cfg.token)tf.value=cfg.token;
   if(rf&&cfg.repo)rf.value=cfg.repo;
   if(ff&&cfg.file)ff.value=cfg.file;
+  _ghShowFailBanner();
 }
 
 async function ghTest(){
@@ -53,12 +54,21 @@ async function ghGetSha(cfg){
   try{const r=await fetch('https://api.github.com/repos/'+cfg.repo+'/contents/'+cfg.file+'?t='+Date.now(),{headers:{'Authorization':'token '+cfg.token,'Accept':'application/vnd.github.v3+json'}});return r.ok?(await r.json()).sha:null;}catch{return null;}
 }
 
+function _ghPayload(){
+  const d = getData();
+  let ocWallets = [];
+  try { ocWallets = JSON.parse(localStorage.getItem('oc-wallets-v2')) || []; } catch {}
+  let acumConfig = null;
+  try { acumConfig = JSON.parse(localStorage.getItem('btc-acum-config')) || null; } catch {}
+  return { ...d, _ocWallets: ocWallets, _acumConfig: acumConfig };
+}
+
 async function ghPush(showMsg){
   const cfg=ghCfg();
   if(!cfg.token||!cfg.repo){if(showMsg)ghShowStatus('ERROR: Configura GitHub primero',false);return;}
   if(showMsg)ghShowStatus('Guardando en GitHub...',true);
   try{
-    const jsonStr=JSON.stringify(getData(),null,2);
+    const jsonStr=JSON.stringify(_ghPayload(),null,2);
     const sha=await ghGetSha(cfg);
     const body={message:'btc-motor sync '+new Date().toISOString().slice(0,16).replace('T',' '),content:b64e(jsonStr)};
     if(sha)body.sha=sha;
@@ -69,13 +79,27 @@ async function ghPush(showMsg){
     if(r.ok){
       const now=new Date().toLocaleTimeString('es-AR');
       localStorage.setItem('btc-gh-last',now);
+      localStorage.removeItem('btc-gh-fail');
       const si=document.getElementById('gh-sync-info');if(si)si.textContent='Guardado: '+now;
       if(showMsg){ghShowStatus('✓ Guardado en GitHub: '+now,true);sN('Guardado en GitHub','ok');}
     } else {
       const resp=await r.json();
-      if(showMsg)ghShowStatus('ERROR '+r.status+': '+(resp.message||'Error'),false);
+      const msg = 'ERROR '+r.status+': '+(resp.message||'Error');
+      localStorage.setItem('btc-gh-fail', new Date().toLocaleTimeString('es-AR')+' — '+msg);
+      _ghShowFailBanner();
+      if(showMsg)ghShowStatus(msg,false);
     }
-  }catch(e){if(showMsg)ghShowStatus('ERROR: '+e.message,false);}
+  }catch(e){
+    localStorage.setItem('btc-gh-fail', new Date().toLocaleTimeString('es-AR')+' — '+e.message);
+    _ghShowFailBanner();
+    if(showMsg)ghShowStatus('ERROR: '+e.message,false);
+  }
+}
+
+function _ghShowFailBanner(){
+  const fail = localStorage.getItem('btc-gh-fail');
+  const si = document.getElementById('gh-sync-info');
+  if (si && fail) si.innerHTML = '<span style="color:var(--red)">⚠ Último auto-sync falló: '+fail+'</span>';
 }
 
 async function ghPull(showMsg){
@@ -88,8 +112,18 @@ async function ghPull(showMsg){
     if(!r.ok){const d=await r.json();if(showMsg)ghShowStatus('ERROR '+r.status+': '+(d.message||'Error'),false);return;}
     const meta=await r.json();
     const decoded=JSON.parse(b64d(meta.content.replace(/\n/g,'')));
-    if(!decoded.lotes||!Array.isArray(decoded.lotes))throw new Error('Formato inválido');
-    localStorage.setItem(SK,JSON.stringify(decoded));
+    if(!decoded.lotes||!Array.isArray(decoded.lotes))throw new Error('Formato inválido: falta lotes[]');
+    if(decoded.ventas!==undefined && !Array.isArray(decoded.ventas))throw new Error('Formato inválido: ventas no es un array');
+    if(decoded.retiros!==undefined && !Array.isArray(decoded.retiros))throw new Error('Formato inválido: retiros no es un array');
+    if (Array.isArray(decoded._ocWallets) && decoded._ocWallets.length) {
+      localStorage.setItem('oc-wallets-v2', JSON.stringify(decoded._ocWallets));
+    }
+    if (decoded._acumConfig && typeof decoded._acumConfig === 'object') {
+      localStorage.setItem('btc-acum-config', JSON.stringify(decoded._acumConfig));
+    }
+    const { _ocWallets, _acumConfig, ...portfolioData } = decoded;
+    localStorage.setItem(SK,JSON.stringify(portfolioData));
+    localStorage.removeItem('btc-gh-fail');
     window.dispatchEvent(new CustomEvent('data:loaded'));
     const now=new Date().toLocaleTimeString('es-AR');
     const si=document.getElementById('gh-sync-info');if(si)si.textContent='Cargado: '+now;

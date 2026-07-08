@@ -188,6 +188,7 @@ function importarJSON(input) {
       const { _ocWallets, ...portfolioData } = d;
       saveData(portfolioData);
       window.dispatchEvent(new CustomEvent('data:loaded'));
+      if (_app && typeof _app.onDataChanged === 'function') _app.onDataChanged();
       // Re-escanear con las wallets restauradas (ocScanAll re-lee localStorage internamente)
       if (walletsRestored) setTimeout(() => { if (typeof window.ocScanAll === 'function') window.ocScanAll(); }, 300);
       const walletMsg = d._ocWallets?.length ? ` · ${d._ocWallets.length} wallets on-chain` : '';

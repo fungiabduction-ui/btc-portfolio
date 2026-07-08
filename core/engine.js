@@ -1,5 +1,7 @@
 import { getData } from './store.js';
 
+export const DUST_EPS = 1e-6; // por debajo de esto, un monto de BTC se considera cero/agotado
+
 let _cache = null, _cacheKey = null;
 
 export function getMetrics() {
@@ -46,8 +48,8 @@ export function calcular() {
     const invActivaPct  = l.invNeta > 0 ? invActiva / l.invNeta : 0;
     const hayVale       = btcDisponible * precio;
     const pnlLote       = l.precioCompra > 0 ? (precio/l.precioCompra) - 1 : 0;
-    const estado        = btcDisponible < 0.000001 ? 'CERRADO'
-                        : btcVendido    > 0.000001 ? 'PARCIAL'
+    const estado        = btcDisponible < DUST_EPS ? 'CERRADO'
+                        : btcVendido    > DUST_EPS ? 'PARCIAL'
                         : 'DISPONIBLE';
     return {...l, btcVendido, btcDisponible, invActiva, invActivaPct, hayVale, pnlLote, estado};
   });
@@ -60,9 +62,15 @@ export function calcular() {
     let costoBase, dias;
     if (v.modo === 'fifo' && v.lotesConsumidos) {
       costoBase = v.lotesConsumidos.reduce((s, lc) => s + lc.costoBase, 0);
-      const lotePrimero = lotes.find(l => l.id === v.lotesConsumidos[0]?.loteId) || {};
-      dias = (lotePrimero.fecha && v.fecha)
-        ? Math.round((new Date(v.fecha) - new Date(lotePrimero.fecha)) / 86400000) : 0;
+      const btcTotalConsumido = v.lotesConsumidos.reduce((s, lc) => s + lc.btcConsumido, 0);
+      dias = (btcTotalConsumido > 0 && v.fecha)
+        ? Math.round(v.lotesConsumidos.reduce((s, lc) => {
+            const lote = lotes.find(l => l.id === lc.loteId);
+            if (!lote?.fecha) return s;
+            const d = (new Date(v.fecha) - new Date(lote.fecha)) / 86400000;
+            return s + d * (lc.btcConsumido / btcTotalConsumido);
+          }, 0))
+        : 0;
     } else {
       const lote = lotes.find(l => l.id === v.loteId) || {};
       costoBase = (lote.btcNeto > 0) ? (v.btcVendido / lote.btcNeto) * lote.invNeta : 0;
@@ -157,6 +165,7 @@ export function calcular() {
 // Returns { lotesConsumidos: [...] } or { error: string }.
 // feePctDecimal: fee as decimal (e.g. 0.00035), same format as stored in ventas[].feePct
 export function calcFIFO(btcTotal, precioVenta, feePctDecimal) {
+  if (!(btcTotal > 0)) return { error: 'BTC a vender debe ser mayor a 0' };
   const data = getData();
   if (!data) return { error: 'Sin datos' };
   const { lotes = [], ventas = [] } = data;
@@ -171,9 +180,9 @@ export function calcFIFO(btcTotal, precioVenta, feePctDecimal) {
   const lotesConsumidos = [];
 
   for (const lote of lotesActivos) {
-    if (btcRestante < 1e-8) break;
+    if (btcRestante < DUST_EPS) break;
     const disponible = lote.btcNeto - (consumo[lote.id] || 0);
-    if (disponible < 1e-8) continue;
+    if (disponible < DUST_EPS) continue;
     const btcConsumido = Math.min(disponible, btcRestante);
     const costoBase    = lote.btcNeto > 0 ? (btcConsumido / lote.btcNeto) * lote.invNeta : 0;
     const neto         = btcConsumido * precioVenta * (1 - feePctDecimal);
@@ -183,7 +192,7 @@ export function calcFIFO(btcTotal, precioVenta, feePctDecimal) {
     btcRestante -= btcConsumido;
   }
 
-  if (btcRestante > 1e-8) {
+  if (btcRestante > DUST_EPS) {
     const disponibleTotal = lotesActivos.reduce((s, l) =>
       s + Math.max(0, l.btcNeto - (consumo[l.id] || 0)), 0);
     return { error: `BTC insuficiente — disponible: ${disponibleTotal.toFixed(8)}` };

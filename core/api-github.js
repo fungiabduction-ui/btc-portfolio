@@ -115,11 +115,17 @@ async function ghPull(showMsg){
     if(!decoded.lotes||!Array.isArray(decoded.lotes))throw new Error('Formato inválido: falta lotes[]');
     if(decoded.ventas!==undefined && !Array.isArray(decoded.ventas))throw new Error('Formato inválido: ventas no es un array');
     if(decoded.retiros!==undefined && !Array.isArray(decoded.retiros))throw new Error('Formato inválido: retiros no es un array');
-    if (Array.isArray(decoded._ocWallets) && decoded._ocWallets.length) {
+    const hasWalletsField = Object.prototype.hasOwnProperty.call(decoded, '_ocWallets') && Array.isArray(decoded._ocWallets);
+    if (hasWalletsField) {
       localStorage.setItem('oc-wallets-v2', JSON.stringify(decoded._ocWallets));
     }
-    if (decoded._acumConfig && typeof decoded._acumConfig === 'object') {
-      localStorage.setItem('btc-acum-config', JSON.stringify(decoded._acumConfig));
+    const hasAcumField = Object.prototype.hasOwnProperty.call(decoded, '_acumConfig');
+    if (hasAcumField) {
+      if (decoded._acumConfig && typeof decoded._acumConfig === 'object') {
+        localStorage.setItem('btc-acum-config', JSON.stringify(decoded._acumConfig));
+      } else {
+        localStorage.removeItem('btc-acum-config');
+      }
     }
     const { _ocWallets, _acumConfig, ...portfolioData } = decoded;
     localStorage.setItem(SK,JSON.stringify(portfolioData));

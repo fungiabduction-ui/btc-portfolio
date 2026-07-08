@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>₿ BTC Portfolio — Motor Financiero v5</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>₿</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+
+  <!-- Global styles -->
+  <link rel="stylesheet" href="assets/base.css">
+
+  <!-- Module styles -->
+  <link rel="stylesheet" href="modules/dashboard/dashboard.css">
+  <link rel="stylesheet" href="modules/lotes/lotes.css">
+  <link rel="stylesheet" href="modules/ventas/ventas.css">
+  <link rel="stylesheet" href="modules/operaciones/operaciones.css">
+  <link rel="stylesheet" href="modules/retiros/retiros.css">
+  <link rel="stylesheet" href="modules/analisis/analisis.css">
+  <link rel="stylesheet" href="modules/onchain/onchain.css">
+  <link rel="stylesheet" href="modules/sync/sync.css">
+  <link rel="stylesheet" href="modules/datos/datos.css">
+
+  <!-- CDN (global scripts, NOT modules) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="hdr-inner">
+    <div class="logo">
+      <div class="logo-icon">₿</div>
+      <div>
+        <div class="logo-text">BTC Portfolio</div>
+        <div class="logo-sub">Motor Financiero v5</div>
+      </div>
+    </div>
+    <div class="hdr-ticker">
+      <div class="ticker-main">
+        <div class="pulse"></div>
+        <span style="font-size:10px;color:var(--muted)">BTC/USDT</span>
+        <span id="hdr-price">$—</span>
+        <span id="hdr-chg" class="up">—</span>
+      </div>
+      <div class="ticker-meta">
+        <div class="tmeta-item">
+          <span class="tmeta-label">24h High</span>
+          <span class="tmeta-val" id="hdr-high">—</span>
+        </div>
+        <div class="tmeta-item">
+          <span class="tmeta-label">24h Low</span>
+          <span class="tmeta-val" id="hdr-low">—</span>
+        </div>
+        <div class="tmeta-item">
+          <span class="tmeta-label">Vol 24h</span>
+          <span class="tmeta-val" id="hdr-vol">—</span>
+        </div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <span id="hdr-update" style="font-size:9px;color:var(--muted2)"></span>
+      <button class="hdr-btn" onclick="showTab('config',null)">⚙️ Config</button>
+    </div>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="nav-tabs">
+  <div class="tabs-inner">
+    <button class="tab-btn active" onclick="showTab('dashboard',this)">📊 Dashboard</button>
+    <button class="tab-btn" onclick="showTab('lotes',this)">📘 Lotes de compra</button>
+    <button class="tab-btn" onclick="showTab('ventas',this)">📕 Lotes de venta</button>
+    <button class="tab-btn" onclick="showTab('operaciones',this)">⚡ Operaciones</button>
+    <button class="tab-btn" onclick="showTab('retiros',this)">💸 Retiros</button>
+    <button class="tab-btn" onclick="showTab('analisis',this)">📈 Análisis</button>
+    <button class="tab-btn" onclick="showTab('onchain',this)">🔎 On-Chain</button>
+    <button class="tab-btn" onclick="showTab('config',this)">⚙️ Config</button>
+  </div>
+</div>
+
+<main>
+<div class="wrap">
+
+<!-- DASHBOARD -->
+<div class="panel active" id="tab-dashboard">
+  <div id="dash-content"></div>
+</div>
+
+<!-- LOTES -->
+<div class="panel" id="tab-lotes">
+  <div id="lotes-content"></div>
+</div>
+
+<!-- VENTAS -->
+<div class="panel" id="tab-ventas">
+  <div id="ventas-content"></div>
+</div>
+
+<!-- RETIROS -->
+<div class="panel" id="tab-retiros">
+  <div id="retiros-content"></div>
+</div>
+
+<!-- ANÁLISIS -->
+<div class="panel" id="tab-analisis">
+  <div id="analisis-content"></div>
+</div>
+
+
+
+<!-- OPERACIONES -->
+<div class="panel" id="tab-operaciones">
+
+  <!-- COMPRA -->
+  <div class="op-card op-card--compra">
+    <div class="op-card-header">
+      <span class="op-card-icon">📥</span>
+      <span class="op-card-title">Registrar Compra</span>
+    </div>
+    <div class="op-card-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Fecha</label><input type="date" id="c-fecha"></div>
+        <div class="form-group">
+          <label>Inversión (USDT)</label>
+          <input type="number" id="c-inv" placeholder="30000" oninput="prevC()">
+          <div class="pct-row">
+            <button class="pct-btn" onclick="usarPctC(0.25)">25%</button>
+            <button class="pct-btn" onclick="usarPctC(0.50)">50%</button>
+            <button class="pct-btn" onclick="usarPctC(0.75)">75%</button>
+            <button class="pct-btn" onclick="usarPctC(1)">MAX</button>
+          </div>
+        </div>
+        <div class="form-group"><label>Precio BTC (USDT)</label>
+          <div style="display:flex;gap:6px">
+            <input type="number" id="c-pc" placeholder="68000" oninput="prevC()" style="flex:1">
+            <button class="btn btn-outline" onclick="usarPrecioActual('c-pc')" style="padding:0 10px;font-size:11px;flex-shrink:0">↙ Live</button>
+          </div>
+        </div>
+        <div class="form-group"><label>Fee % (default 0.035)</label><input type="number" id="c-fee" value="0.035" step="0.001" oninput="prevC()"></div>
+        <div class="form-group"><label>Exchange</label><input type="text" id="c-exch" value="BINGX"></div>
+        <div class="form-group"><label>Orden (opcional)</label><input type="text" id="c-ord"></div>
+      </div>
+    </div>
+    <div class="op-card-footer">
+      <div class="preview-box" id="prev-c"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" onclick="regCompra()">+ Registrar Compra</button>
+        <button class="btn btn-outline" onclick="limpiarFormC()">↺ Limpiar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VENTA -->
+  <div class="op-card op-card--venta">
+    <div class="op-card-header">
+      <span class="op-card-icon">📤</span>
+      <span class="op-card-title">Registrar Venta</span>
+    </div>
+    <div class="op-card-body">
+      <div class="form-group" style="margin-bottom:16px">
+        <label>Modo de venta</label>
+        <div class="modo-switch">
+          <label class="modo-switch-opt">
+            <input type="radio" name="v-modo" value="fifo" checked onchange="onModoVentaChange()">
+            ⚡ FIFO automático
+          </label>
+          <label class="modo-switch-opt">
+            <input type="radio" name="v-modo" value="manual" onchange="onModoVentaChange()">
+            📌 Lote manual
+          </label>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group" id="v-lote-group" style="display:none"><label>Lote</label><select id="v-lote" onchange="prevV()"></select></div>
+        <div class="form-group"><label>Fecha</label><input type="date" id="v-fecha"></div>
+        <div class="form-group">
+          <label>BTC a vender</label>
+          <input type="number" id="v-btc" step="0.000001" placeholder="0.5" oninput="prevV()">
+          <div class="pct-row">
+            <button class="pct-btn" onclick="usarPctV(0.25)">25%</button>
+            <button class="pct-btn" onclick="usarPctV(0.50)">50%</button>
+            <button class="pct-btn" onclick="usarPctV(0.75)">75%</button>
+            <button class="pct-btn" onclick="usarPctV(1)">MAX</button>
+          </div>
+        </div>
+        <div class="form-group"><label>Precio Venta (USDT)</label>
+          <div style="display:flex;gap:6px">
+            <input type="number" id="v-pv" placeholder="100000" oninput="prevV()" style="flex:1">
+            <button class="btn btn-outline" onclick="usarPrecioActual('v-pv')" style="padding:0 10px;font-size:11px;flex-shrink:0">↙ Live</button>
+          </div>
+        </div>
+        <div class="form-group"><label>Fee % (default 0.035)</label><input type="number" id="v-fee" value="0.035" step="0.001" oninput="prevV()"></div>
+        <div class="form-group"><label>Nota (opcional)</label><input type="text" id="v-nota" placeholder="DCA salida parcial"></div>
+      </div>
+    </div>
+    <div class="op-card-footer">
+      <div class="preview-box" id="prev-v"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" id="btn-reg-venta" onclick="regVenta()">+ Registrar Venta</button>
+        <button class="btn btn-outline" onclick="limpiarFormV()">↺ Limpiar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RETIRO -->
+  <div class="op-card op-card--retiro">
+    <div class="op-card-header">
+      <span class="op-card-icon">💸</span>
+      <span class="op-card-title">Registrar Retiro</span>
+    </div>
+    <div class="op-card-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Venta Origen</label><select id="r-venta" onchange="prevR()"></select></div>
+        <div class="form-group"><label>Fecha</label><input type="date" id="r-fecha"></div>
+        <div class="form-group">
+          <label>Monto a Retirar (USDT)</label>
+          <input type="number" id="r-monto" placeholder="5000" oninput="prevR()">
+          <div class="pct-row">
+            <button class="pct-btn" onclick="usarPctR(0.25)">25%</button>
+            <button class="pct-btn" onclick="usarPctR(0.50)">50%</button>
+            <button class="pct-btn" onclick="usarPctR(0.75)">75%</button>
+            <button class="pct-btn" onclick="usarPctR(1)">MAX</button>
+          </div>
+        </div>
+        <div class="form-group"><label>Nota (opcional)</label><input type="text" id="r-nota" placeholder="Retiro ganancia bloque 4"></div>
+      </div>
+    </div>
+    <div class="op-card-footer">
+      <div class="preview-box" id="prev-r"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" onclick="regRetiro()">+ Registrar Retiro</button>
+        <button class="btn btn-outline" onclick="limpiarFormR()">↺ Limpiar</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- CONFIG (Sync + Datos + Hard Reset) -->
+<div class="panel" id="tab-config">
+
+  <!-- ── SYNC ── -->
+  <div class="sec-head"><span>☁ GitHub Sync</span></div>
+  <div class="gh-card">
+    <p style="color:var(--muted);font-size:11px;margin-bottom:14px;line-height:1.8">Guardá y sincronizá tus datos en GitHub.<br>El token se guarda solo en este dispositivo (localStorage), nunca sale del browser.</p>
+    <div id="gh-status" class="gh-status"></div>
+    <div class="form-grid" style="margin-bottom:12px">
+      <div class="form-group"><label>GitHub Token (PAT)</label><input type="password" id="gh-token" placeholder="ghp_xxxxxxxxxxxx"></div>
+      <div class="form-group"><label>Usuario / Repo</label><input type="text" id="gh-repo" placeholder="usuario/btc-portfolio"></div>
+      <div class="form-group"><label>Archivo de datos</label><input type="text" id="gh-file" value="btc-datos.json"></div>
+    </div>
+    <div class="btn-row" style="margin-bottom:14px">
+      <button class="btn btn-outline" onclick="ghSaveToken()">🔑 Guardar config</button>
+      <button class="btn btn-outline" onclick="ghTest()">🔌 Probar conexión</button>
+    </div>
+    <div style="height:1px;background:var(--border);margin:14px 0"></div>
+    <div style="font-size:9px;color:var(--muted2);margin-bottom:8px;letter-spacing:1px;text-transform:uppercase">Sincronización</div>
+    <div class="btn-row" style="margin-bottom:8px">
+      <button class="btn btn-outline" onclick="ghPush(true)" id="gh-push-btn">⬆ Guardar en GitHub</button>
+      <button class="btn btn-outline" onclick="ghPull(true)" id="gh-pull-btn">⬇ Cargar desde GitHub</button>
+    </div>
+    <div id="gh-sync-info" style="font-size:9px;color:var(--muted2);margin-top:6px"></div>
+    <p style="font-size:9px;color:var(--muted2);margin-top:10px;line-height:1.8;background:var(--bg3);border:1px solid var(--border);padding:8px;border-radius:var(--radius-sm)">Auto-sync: se guarda en GitHub automáticamente después de cada operación registrada.</p>
+  </div>
+
+  <div class="sec-head"><span>🔒 Backup por fecha (inmutable)</span></div>
+  <div class="gh-card">
+    <p style="color:var(--muted);font-size:11px;margin-bottom:12px;line-height:1.8">Backup manual que nunca se sobreescribe — se guarda en <code style="color:var(--gold)">backups/backup_YYYY-MM-DD_HHMM.json</code></p>
+    <div class="btn-row" style="margin-bottom:10px">
+      <button class="btn btn-outline" onclick="ghBackup()">💾 Crear Backup Ahora</button>
+      <button class="btn btn-outline" onclick="ghListarBackups()">📋 Ver Backups</button>
+    </div>
+    <div id="gh-backup-status" style="font-size:10px;margin-top:8px;display:none"></div>
+    <div id="gh-backup-list" style="margin-top:10px"></div>
+  </div>
+
+  <!-- ── DATOS ── -->
+  <div class="sec-head"><span>📂 Importar desde Excel</span></div>
+  <div class="gh-card">
+    <p style="color:var(--muted);font-size:11px;margin-bottom:14px;line-height:1.8">
+      Subí tu <strong style="color:var(--gold)">BTC_CONTABLE.xlsx</strong>. El sistema lee lotes y ventas y calcula todo automáticamente.<br>
+      Hoja compras: <code style="color:var(--blue)">"📘 TABLA DE COMPRAS"</code> &nbsp;|&nbsp; Hoja ventas: <code style="color:var(--red)">"📕 TABLA DE VENTAS"</code>
+    </p>
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('xlsx-input').click()">
+      <div class="drop-zone-icon">📊</div>
+      <div class="drop-zone-text">Arrastrá tu Excel aquí o hacé clic para seleccionar<br><span style="font-size:9px;color:var(--muted2)">Formato: .xlsx</span></div>
+    </div>
+    <input type="file" id="xlsx-input" accept=".xlsx" style="display:none" onchange="importarXlsx(this)">
+    <div id="xlsx-status" style="font-size:11px;color:var(--muted);margin-top:10px"></div>
+  </div>
+
+  <div class="sec-head"><span>💰 Precio BTC Manual</span></div>
+  <div class="gh-card">
+    <div class="form-grid" style="max-width:380px;margin-bottom:12px">
+      <div class="form-group"><label>Precio actual BTC (USDT)</label><input type="number" id="precio-manual" placeholder="68000"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="setPrecioManual()">Actualizar Precio</button>
+    </div>
+  </div>
+
+  <div class="sec-head"><span>⬇ Exportar / Importar JSON</span></div>
+  <div class="gh-card">
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="exportarJSON()">⬇ Descargar JSON</button>
+      <button class="btn btn-outline" style="border-color:var(--green);color:var(--green)" onclick="exportarExcel()">📊 Descargar Excel</button>
+      <button class="btn btn-blue" onclick="document.getElementById('json-input').click()">⬆ Importar JSON</button>
+      <input type="file" id="json-input" accept=".json" style="display:none" onchange="importarJSON(this)">
+    </div>
+    <div id="json-status" style="margin-top:10px;font-size:11px;display:none"></div>
+  </div>
+
+  <div class="sec-head"><span>📊 Reporte de Ganancias Realizadas</span></div>
+  <div class="gh-card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+      <label style="font-size:11px;color:var(--muted)">Año:</label>
+      <select id="rep-year" onchange="generarReporte()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:11px;padding:4px 8px;border-radius:4px">
+        <option value="">Todos</option>
+      </select>
+      <button class="btn btn-outline" onclick="generarReporte()">🔄 Actualizar</button>
+      <button class="btn btn-outline" style="border-color:var(--green);color:var(--green)" onclick="exportarCSVReporte()">⬇ CSV</button>
+    </div>
+    <div id="reporte-content"></div>
+  </div>
+
+  <div class="sec-head"><span>🔔 Alertas de Precio BTC</span></div>
+  <div class="gh-card">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+      <input type="number" id="alerta-precio" placeholder="Precio objetivo (USDT)" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:11px;padding:6px 10px;border-radius:4px;width:200px">
+      <select id="alerta-tipo" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:11px;padding:6px 8px;border-radius:4px">
+        <option value="above">Sube de</option>
+        <option value="below">Baja de</option>
+      </select>
+      <button class="btn btn-outline" onclick="agregarAlerta()">+ Agregar Alerta</button>
+    </div>
+    <div id="alertas-list"></div>
+  </div>
+
+  <!-- ── ZONA DE PELIGRO ── -->
+  <div class="sec-head" style="margin-top:16px"><span>⚠️ Zona de Peligro</span></div>
+  <div style="background:rgba(255,77,109,.05);border:1px solid rgba(255,77,109,.25);border-radius:var(--radius);padding:20px 24px;margin-bottom:40px">
+    <p style="color:var(--muted);font-size:11px;margin-bottom:6px;font-weight:600;color:var(--red)">HARD RESET — Eliminar absolutamente todo</p>
+    <p style="color:var(--muted);font-size:11px;margin-bottom:18px;line-height:1.8">
+      Borra todos los lotes, ventas, retiros, wallets on-chain, configuración de GitHub, alertas y caché de precio.<br>
+      El sistema vuelve al estado inicial. <strong style="color:var(--red)">Esta acción no tiene vuelta atrás.</strong>
+    </p>
+    <button class="btn btn-danger" onclick="hardReset()" style="font-size:12px;font-weight:700;padding:10px 22px;border-width:2px">
+      🔴 HARD RESET
+    </button>
+  </div>
+
+</div>
+
+<!-- ON-CHAIN PANEL -->
+<div class="panel" id="tab-onchain">
+  <div class="sec-head"><span>🔎 Liquidez On-Chain</span></div>
+  <div id="oc-wallets-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+  <div class="oc-input-box">
+    <div style="font-family:var(--sans);font-size:10px;color:var(--muted);margin-bottom:8px;letter-spacing:.5px">AGREGAR WALLET — EVM (0x...) · BTC (bc1... / xpub / zpub)</div>
+    <div class="oc-input-row">
+      <input type="text" id="oc-addr-input" placeholder="0x... / zpub... / bc1..." style="flex:2">
+      <input type="text" id="oc-label-input" placeholder="Etiqueta (ej: BingX)" style="flex:1;margin-left:6px">
+      <button class="oc-scan-btn" style="margin-left:6px" onclick="ocAddWallet()">+ Agregar</button>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted)">
+      <span>⚡ Movimiento importante &gt;</span>
+      <input type="number" id="oc-threshold" value="500" style="width:70px;background:var(--bg3);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:10px;padding:4px 8px;border-radius:4px">
+      <span>USD</span>
+    </div>
+    <button onclick="ocScanAll()" style="background:var(--bg3);border:1px solid var(--border);color:var(--muted);font-family:var(--font);font-size:9px;padding:4px 10px;border-radius:4px;cursor:pointer;transition:all .15s" onmouseover="this.style.borderColor='var(--gold)';this.style.color='var(--gold)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">↺ Actualizar</button>
+  </div>
+  <div id="oc-result"></div>
+</div>
+
+</div><!-- /wrap -->
+</main>
+
+<!-- MODAL -->
+<div id="modal">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title">Editar</div>
+    <div class="modal-grid" id="modal-fields"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-g" onclick="saveModal()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- App entry point -->
+<script type="module" src="core/app.js"></script>
+</body>
+</html>

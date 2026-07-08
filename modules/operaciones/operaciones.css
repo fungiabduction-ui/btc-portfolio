@@ -1,0 +1,110 @@
+/* operaciones module */
+
+/* Cards de formulario */
+.op-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+.op-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+}
+.op-card--compra .op-card-header { border-top-color: var(--gold); }
+.op-card--venta  .op-card-header { border-top-color: var(--blue); }
+.op-card--retiro .op-card-header { border-top-color: var(--red); }
+.op-card-icon { font-size: 16px; }
+.op-card-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .8px;
+  color: var(--muted);
+}
+.op-card-body { padding: 20px; }
+.op-card-footer {
+  padding: 0 20px 20px;
+}
+
+/* Botones de porcentaje */
+.pct-row { display: flex; gap: 4px; margin-top: 6px; }
+.pct-btn {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 10px;
+  padding: 4px 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all .15s;
+}
+.pct-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+/* Segmented control FIFO/Manual */
+.modo-switch {
+  display: flex;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+  gap: 3px;
+  width: fit-content;
+  margin-top: 4px;
+}
+.modo-switch-opt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: all .15s;
+  user-select: none;
+}
+.modo-switch-opt input[type="radio"] { display: none; }
+.modo-switch-opt:has(input:checked) {
+  background: var(--gold);
+  color: #000;
+  font-weight: 700;
+}
+
+/* FIFO preview table */
+.fifo-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin-top: 6px;
+}
+.fifo-preview-table th {
+  background: var(--bg3);
+  color: var(--muted);
+  padding: 5px 8px;
+  text-align: left;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  font-size: 9px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+.fifo-preview-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid rgba(30,37,48,.3);
+  font-family: var(--font);
+}
+.fifo-preview-table tfoot .fifo-total-row td {
+  background: var(--bg3);
+  font-weight: 700;
+  border-top: 1px solid var(--border);
+  border-bottom: none;
+}

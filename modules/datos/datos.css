@@ -1,0 +1,8 @@
+/* datos module */
+
+.rep-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.rep-table th { background: var(--bg3); color: var(--muted); padding: 5px 8px;
+  text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: .5px;
+  border-bottom: 1px solid var(--border); }
+.rep-table td { padding: 5px 8px; border-bottom: 1px solid rgba(30,37,48,.3); }
+.rep-table tfoot td { background: var(--bg3); font-weight: 700; border-top: 1px solid var(--border); }

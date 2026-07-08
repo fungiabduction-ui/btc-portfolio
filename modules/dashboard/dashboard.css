@@ -1,0 +1,102 @@
+/* dashboard module — module-specific styles */
+
+/* Hero 4 KPIs */
+.dash-hero-grid { grid-template-columns: repeat(4, 1fr); gap: 0; }
+.dash-stat { border-right: 1px solid var(--border); }
+.dash-stat:last-child { border-right: none; }
+.dash-stat-divider { display: none; }
+
+/* Timeframe selector */
+.tf-selector { display: flex; gap: 3px; }
+.tf-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.tf-btn.active { background: var(--gold); color: #000; border-color: var(--gold); font-weight: 700; }
+.tf-btn:hover:not(.active) { border-color: var(--gold); color: var(--gold); }
+
+/* Lightweight Charts container */
+#chart-price-lw {
+  height: 320px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+/* Chart controls (TF + EMA pills + config btn) */
+.chart-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ctrl-divider   { width: 1px; height: 18px; background: var(--border2); flex-shrink: 0; }
+
+/* EMA pills */
+.ema-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+.ema-pill {
+  display: flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 4px;
+  font-family: var(--font); font-size: 9px; font-weight: 700;
+  cursor: pointer; letter-spacing: .3px;
+  border: 1px solid var(--ema-color, #6b8fa8);
+  color: var(--ema-color, #6b8fa8);
+  background: transparent;
+  transition: opacity .15s;
+}
+.ema-pill.active  { background: rgba(255,255,255,.04); }
+.ema-pill.inactive{ opacity: .3; filter: grayscale(.6); }
+.ema-pill .ema-swatch { width: 14px; height: 2px; border-radius: 1px; background: var(--ema-color, #6b8fa8); flex-shrink: 0; }
+
+/* Config button */
+.cfg-btn {
+  background: var(--bg3); border: 1px solid var(--border);
+  color: var(--muted); font-family: var(--font); font-size: 10px;
+  padding: 3px 9px; border-radius: 4px; cursor: pointer; transition: all .15s;
+}
+.cfg-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+/* Operation tooltip */
+.chart-op-tooltip {
+  position: absolute;
+  background: var(--card);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  pointer-events: none;
+  z-index: 100;
+  min-width: 210px;
+  font-size: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  line-height: 1;
+}
+.cot-title { font-size: 11px; font-weight: 600; color: var(--gold); margin-bottom: 8px; }
+.cot-row   { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.cot-k     { color: var(--muted); }
+.cot-v     { font-weight: 600; color: var(--text); }
+
+/* Config panel — color pickers */
+.cfg-color-row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.cfg-color-item { display: flex; flex-direction: column; gap: 6px; }
+.cfg-color-item label { font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.cfg-color-item input[type="color"] {
+  width: 44px; height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  padding: 2px 3px;
+  background: var(--bg3);
+}
+
+/* Config panel — EMA rows */
+.cfg-ema-list  { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.cfg-ema-row   { display: flex; align-items: center; gap: 8px; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 12px; }
+.cfg-ema-row label  { font-size: 9px; color: var(--muted); min-width: 36px; letter-spacing: .5px; text-transform: uppercase; }
+.cfg-ema-row input[type="number"] { width: 60px; background: var(--bg); border: 1px solid var(--border); color: var(--text); font-family: var(--font); font-size: 11px; padding: 4px 8px; border-radius: 4px; text-align: center; }
+.cfg-ema-row input[type="color"]  { width: 32px; height: 28px; border-radius: 4px; border: 1px solid var(--border); cursor: pointer; padding: 2px; background: var(--bg3); }
+.cfg-ema-active { display: flex; align-items: center; gap: 5px; margin-left: auto; font-size: 9px; color: var(--muted); cursor: pointer; user-select: none; }
+.cfg-ema-active input[type="checkbox"] { accent-color: var(--green); width: 13px; height: 13px; cursor: pointer; }
+.cfg-ema-remove { background: none; border: none; color: var(--muted2); cursor: pointer; font-size: 14px; padding: 0 3px; line-height: 1; }
+.cfg-ema-remove:hover { color: var(--red); }

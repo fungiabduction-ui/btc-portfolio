@@ -151,7 +151,7 @@ function prevV() {
     const bruto = btcV * pv, feeV = bruto * (fee / 100), neto = bruto - feeV;
     const loteId = document.getElementById('v-lote').value;
     const m = getMetrics();
-    const lote = m?.lotes?.find(l => l.id === loteId);
+    const lote = m?.lotesActivos?.find(l => l.id === loteId);
     const costo = lote?.btcNeto > 0 ? (btcV / lote.btcNeto) * lote.invNeta : 0;
     const gan = neto - costo, roi = costo > 0 ? (gan / costo) * 100 : 0;
     const maxBtc = lote ? lote.btcDisponible : 0;
@@ -202,8 +202,8 @@ function regVenta() {
     const loteId = document.getElementById('v-lote').value;
     if (!loteId) { sN('Seleccioná un lote', 'err'); return; }
     const m = getMetrics();
-    const lote = m?.lotes?.find(l => l.id === loteId);
-    if (!lote) { sN('Lote no encontrado', 'err'); return; }
+    const lote = m?.lotesActivos?.find(l => l.id === loteId);
+    if (!lote) { sN('Lote no encontrado o descontado', 'err'); return; }
     if (btcV > lote.btcDisponible + 0.000001) { sN(`Máximo: ${fbtc(lote.btcDisponible)}`, 'err'); return; }
     ventaObj = {
       id: nextVentaId(d), fecha, fechaDisplay: d2s(fecha),

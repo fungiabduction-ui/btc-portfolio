@@ -107,11 +107,17 @@ function editVenta(id) {
   const d = getData(); const v = d.ventas.find(x => x.id===id); if (!v) return;
   _modalType = 'venta'; _modalId = id;
   document.getElementById('modal-title').textContent = '✏ Editar Venta '+id;
-  document.getElementById('modal-fields').innerHTML = `
-    <div class="form-group"><label>Fecha</label><input type="date" id="me-fecha" value="${v.fecha}"></div>
-    <div class="form-group"><label>BTC Vendido</label><input type="number" id="me-btcv" value="${v.btcVendido}" step="0.000001"></div>
-    <div class="form-group"><label>Precio Venta</label><input type="number" id="me-pv" value="${v.precioVenta}"></div>
-    <div class="form-group"><label>Fee %</label><input type="number" id="me-feepct" value="${(typeof v.feePct === 'number' && !isNaN(v.feePct) ? v.feePct : 0.00035)*100}" step="0.001"></div>`;
+  if (v.modo === 'fifo') {
+    document.getElementById('modal-fields').innerHTML = `
+      <div class="form-group"><label>Fecha</label><input type="date" id="me-fecha" value="${v.fecha}"></div>
+      <p style="font-size:11px;color:var(--muted)">Venta FIFO: el monto/precio/fee no son editables acá (afectarían los lotes ya consumidos). Para corregirlos, descontá esta venta y volvé a registrarla.</p>`;
+  } else {
+    document.getElementById('modal-fields').innerHTML = `
+      <div class="form-group"><label>Fecha</label><input type="date" id="me-fecha" value="${v.fecha}"></div>
+      <div class="form-group"><label>BTC Vendido</label><input type="number" id="me-btcv" value="${v.btcVendido}" step="0.000001"></div>
+      <div class="form-group"><label>Precio Venta</label><input type="number" id="me-pv" value="${v.precioVenta}"></div>
+      <div class="form-group"><label>Fee %</label><input type="number" id="me-feepct" value="${(typeof v.feePct === 'number' && !isNaN(v.feePct) ? v.feePct : 0.00035)*100}" step="0.001"></div>`;
+  }
   document.getElementById('modal').classList.add('open');
 }
 
@@ -119,13 +125,24 @@ function saveModal() {
   const d = getData(); if (!d) return;
   if (_modalType === 'lote') {
     const idx = d.lotes.findIndex(x => x.id===_modalId); if (idx<0) return;
+    const consumido = (d.ventas||[]).filter(v => !v.descontado).reduce((s, v) => {
+      if (v.modo === 'fifo' && v.lotesConsumidos) {
+        return s + v.lotesConsumidos.filter(lc => lc.loteId === _modalId).reduce((ss,lc)=>ss+lc.btcConsumido,0);
+      }
+      return s + (v.loteId === _modalId ? v.btcVendido : 0);
+    }, 0);
+    const newBtcNeto = parseFloat(document.getElementById('me-btc').value)||d.lotes[idx].btcNeto;
+    if (newBtcNeto < consumido - 0.000001) {
+      sN(`BTC Neto no puede ser menor al ya consumido (${consumido.toFixed(8)})`, 'err');
+      return;
+    }
     const fecha = document.getElementById('me-fecha').value;
     d.lotes[idx].fecha = fecha||d.lotes[idx].fecha;
     d.lotes[idx].fechaDisplay = d2s(d.lotes[idx].fecha);
     d.lotes[idx].inversion = parseFloat(document.getElementById('me-inv').value)||d.lotes[idx].inversion;
     d.lotes[idx].precioCompra = parseFloat(document.getElementById('me-pc').value)||d.lotes[idx].precioCompra;
     d.lotes[idx].fee = parseFloat(document.getElementById('me-fee').value)||d.lotes[idx].fee;
-    d.lotes[idx].btcNeto = parseFloat(document.getElementById('me-btc').value)||d.lotes[idx].btcNeto;
+    d.lotes[idx].btcNeto = newBtcNeto;
     d.lotes[idx].invNeta = d.lotes[idx].inversion - d.lotes[idx].fee;
     d.lotes[idx].exchange = document.getElementById('me-exch').value||d.lotes[idx].exchange;
   } else if (_modalType === 'venta') {
@@ -133,10 +150,12 @@ function saveModal() {
     const fecha = document.getElementById('me-fecha').value;
     d.ventas[idx].fecha = fecha||d.ventas[idx].fecha;
     d.ventas[idx].fechaDisplay = d2s(d.ventas[idx].fecha);
-    d.ventas[idx].btcVendido = parseFloat(document.getElementById('me-btcv').value)||d.ventas[idx].btcVendido;
-    d.ventas[idx].precioVenta = parseFloat(document.getElementById('me-pv').value)||d.ventas[idx].precioVenta;
-    const feeRaw = parseFloat(document.getElementById('me-feepct').value);
-    d.ventas[idx].feePct = (isNaN(feeRaw) ? 0.035 : feeRaw) / 100;
+    if (d.ventas[idx].modo !== 'fifo') {
+      d.ventas[idx].btcVendido = parseFloat(document.getElementById('me-btcv').value)||d.ventas[idx].btcVendido;
+      d.ventas[idx].precioVenta = parseFloat(document.getElementById('me-pv').value)||d.ventas[idx].precioVenta;
+      const feeRaw = parseFloat(document.getElementById('me-feepct').value);
+      d.ventas[idx].feePct = (isNaN(feeRaw) ? 0.035 : feeRaw) / 100;
+    }
   }
   saveData(d);
   notifyDataChanged();
@@ -191,9 +210,19 @@ function delRetiro(id) {
 
 function toggleDesc(tipo, id) {
   const d = getData();
-  if (tipo==='lote')       { const l=d.lotes.find(x=>x.id===id);       if(l) l.descontado=!l.descontado; }
-  else if (tipo==='venta') { const v=d.ventas.find(x=>x.id===id);       if(v) v.descontado=!v.descontado; }
-  else                     { const r=(d.retiros||[]).find(x=>x.id===id); if(r) r.descontado=!r.descontado; }
+  if (tipo==='lote') {
+    const l=d.lotes.find(x=>x.id===id); if(l) l.descontado=!l.descontado;
+  } else if (tipo==='venta') {
+    const v=d.ventas.find(x=>x.id===id);
+    if (!v) return;
+    if (!v.descontado) {
+      const refsRetiro = (d.retiros||[]).some(r => !r.descontado && r.ventaId===id);
+      if (refsRetiro) { sN('Descontá primero los retiros asociados a esta venta', 'err'); return; }
+    }
+    v.descontado=!v.descontado;
+  } else {
+    const r=(d.retiros||[]).find(x=>x.id===id); if(r) r.descontado=!r.descontado;
+  }
   saveData(d); notifyDataChanged();
 }
 

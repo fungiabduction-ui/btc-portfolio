@@ -258,6 +258,11 @@ function regRetiro() {
   if (!ventaId || !(monto > 0)) { sN('El monto debe ser mayor a 0', 'err'); return; }
   const m = getMetrics();
   if (!m) { return; }
+  const venta = m.ventasActivas.find(v => v.id === ventaId);
+  if (!venta) { sN('La venta seleccionada ya no está activa', 'err'); return; }
+  const retirosPrevios = (m.retirosActivos || []).filter(r => r.ventaId === ventaId).reduce((s, r) => s + r.montoUsdt, 0);
+  const disponibleVenta = venta.neto - retirosPrevios;
+  if (monto > disponibleVenta + 0.05) { sN(`Supera el neto disponible de ${ventaId} (${fu(disponibleVenta)})`, 'err'); return; }
   if (monto > m.usdtLibre + 0.05) { sN(`Supera tu líquido total (${fu(m.usdtLibre)})`, 'err'); return; }
   const d = getData() || emptyData();
   d.retiros = d.retiros || [];

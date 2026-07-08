@@ -11,11 +11,9 @@ const OC_SK = 'oc-wallets-v2';
 let ocWallets = [];
 const _ocCharts = {};
 
-const DEFAULT_WALLETS = [
-  { addr: '0xdb4F10A01884528e0D8d286ecB2f2EC69c339370',                                                                                       label: 'BSC Trezor', conn: 'binancesmartchain' },
-  { addr: 'zpub6qPG9bUzDypGgj2Y7nx9EbvbEH3TRxEiBaaSi6kRdY9Tai9mWT8yLiJQehgm35PMmduKfSRp9bvDCx6xXv4c8YJcaohh1PZzf9Hy7JWazsS', label: 'BTC Trezor', conn: 'bitcoin'            },
-  { addr: 'gvhCVNrSHnnYLSzVxisID9DIBCZ5InxiD2G6hXMWjVxZ9eXHPIq8QIXlndiQ0yZBtTe20hwrWGSclkAmoSBIA',                                         label: 'Mi BingX',   conn: 'bingx'              },
-];
+// Sin defaults hardcodeados — las wallets reales viven en localStorage (oc-wallets-v2)
+// y se cargan/agregan desde la UI. Nunca comprometer xpubs/API keys reales en el código fuente.
+const DEFAULT_WALLETS = [];
 
 export function init(app) {
   ocLoad();

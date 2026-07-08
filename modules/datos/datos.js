@@ -150,7 +150,7 @@ function exportarExcel() {
         v.id, d2s(v.fecha), v.loteId,
         { v: v.btcVendido, t: 'n' }, { v: v.precioVenta, t: 'n' },
         { v: v.bruto, t: 'n', f: `D${r}*E${r}` },
-        { v: v.fee, t: 'n', f: `F${r}*${v.feePct || 0.00035}` },
+        { v: v.fee, t: 'n', f: `F${r}*${(typeof v.feePct === 'number' && !isNaN(v.feePct)) ? v.feePct : 0.00035}` },
         { v: v.neto, t: 'n', f: `F${r}-G${r}` },
         { v: v.costoBase, t: 'n' }, { v: v.ganancia, t: 'n', f: `H${r}-I${r}` },
         { v: v.roi, t: 'n', f: `IF(I${r}>0,J${r}/I${r},0)` },

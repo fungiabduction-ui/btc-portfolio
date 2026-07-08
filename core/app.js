@@ -135,7 +135,8 @@ function saveModal() {
     d.ventas[idx].fechaDisplay = d2s(d.ventas[idx].fecha);
     d.ventas[idx].btcVendido = parseFloat(document.getElementById('me-btcv').value)||d.ventas[idx].btcVendido;
     d.ventas[idx].precioVenta = parseFloat(document.getElementById('me-pv').value)||d.ventas[idx].precioVenta;
-    d.ventas[idx].feePct = (parseFloat(document.getElementById('me-feepct').value)||0.035)/100;
+    const feeRaw = parseFloat(document.getElementById('me-feepct').value);
+    d.ventas[idx].feePct = (isNaN(feeRaw) ? 0.035 : feeRaw) / 100;
   }
   saveData(d);
   notifyDataChanged();

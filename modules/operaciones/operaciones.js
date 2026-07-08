@@ -62,7 +62,8 @@ function usarPrecioActual(id) {
 function prevC() {
   const inv = parseFloat(document.getElementById('c-inv').value) || 0;
   const pc = parseFloat(document.getElementById('c-pc').value) || 0;
-  const fee = parseFloat(document.getElementById('c-fee').value) || 0.035;
+  const feeRaw = parseFloat(document.getElementById('c-fee').value);
+  const fee = isNaN(feeRaw) ? 0.035 : feeRaw;
   const prev = document.getElementById('prev-c');
   if (!(inv > 0) || !(pc > 0)) { prev.style.display = 'none'; return; }
   const feeV = inv * (fee / 100), invNeta = inv - feeV, btcNeto = invNeta / pc;
@@ -74,7 +75,8 @@ function regCompra() {
   const fecha = document.getElementById('c-fecha').value || hoy();
   const inv = parseFloat(document.getElementById('c-inv').value) || 0;
   const pc = parseFloat(document.getElementById('c-pc').value) || 0;
-  const fee = parseFloat(document.getElementById('c-fee').value) || 0.035;
+  const feeRaw = parseFloat(document.getElementById('c-fee').value);
+  const fee = isNaN(feeRaw) ? 0.035 : feeRaw;
   const exch = document.getElementById('c-exch').value || 'BINGX';
   const ord = document.getElementById('c-ord').value || '';
   if (!(inv > 0) || !(pc > 0)) { sN('Inversión y precio deben ser mayores a 0', 'err'); return; }
@@ -110,7 +112,8 @@ function prevV() {
   const modo = getModoVenta();
   const btcV = parseFloat(document.getElementById('v-btc').value) || 0;
   const pv   = parseFloat(document.getElementById('v-pv').value) || 0;
-  const fee  = parseFloat(document.getElementById('v-fee').value) || 0.035;
+  const feeRaw = parseFloat(document.getElementById('v-fee').value);
+  const fee = isNaN(feeRaw) ? 0.035 : feeRaw;
   const prev = document.getElementById('prev-v');
   const btnReg = document.getElementById('btn-reg-venta');
   if (!(btcV > 0) || !(pv > 0)) { prev.style.display = 'none'; return; }
@@ -177,7 +180,8 @@ function regVenta() {
   const fecha = document.getElementById('v-fecha').value || hoy();
   const btcV  = parseFloat(document.getElementById('v-btc').value) || 0;
   const pv    = parseFloat(document.getElementById('v-pv').value) || 0;
-  const fee   = parseFloat(document.getElementById('v-fee').value) || 0.035;
+  const feeRaw = parseFloat(document.getElementById('v-fee').value);
+  const fee = isNaN(feeRaw) ? 0.035 : feeRaw;
   const nota  = document.getElementById('v-nota').value || '';
   if (!(btcV > 0) || !(pv > 0)) { sN('BTC y precio deben ser mayores a 0', 'err'); return; }
 

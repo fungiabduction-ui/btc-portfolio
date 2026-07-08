@@ -55,7 +55,7 @@ export function calcular() {
   // ── VENTAS ──
   const ventas = (data.ventas||[]).map(v => {
     const bruto = v.btcVendido * v.precioVenta;
-    const fee   = bruto * (v.feePct || 0.00035);
+    const fee   = bruto * (typeof v.feePct === 'number' && !isNaN(v.feePct) ? v.feePct : 0.00035);
     const neto  = bruto - fee;
     let costoBase, dias;
     if (v.modo === 'fifo' && v.lotesConsumidos) {

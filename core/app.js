@@ -153,24 +153,38 @@ export function openModal(config) {
 }
 
 function delLote(id) {
-  if (!confirm(`¿Eliminar lote ${id}? También se eliminarán sus ventas.`)) return;
   const d = getData();
-  d.lotes = d.lotes.filter(l => l.id!==id);
-  d.ventas = d.ventas.filter(v => v.loteId!==id);
+  const lote = d.lotes.find(l => l.id === id);
+  if (!lote) return;
+  if (!lote.descontado) { sN('Primero descontá el lote (◉) antes de eliminarlo', 'err'); return; }
+  const refsFifo = d.ventas.some(v => !v.descontado && v.modo === 'fifo' &&
+    (v.lotesConsumidos || []).some(lc => lc.loteId === id));
+  const refsManual = d.ventas.some(v => !v.descontado && v.loteId === id);
+  if (refsFifo || refsManual) { sN(`No se puede eliminar ${id}: tiene ventas activas asociadas`, 'err'); return; }
+  if (!confirm(`¿Eliminar PERMANENTEMENTE el lote ${id}? Esta acción no tiene vuelta atrás.`)) return;
+  d.lotes = d.lotes.filter(l => l.id !== id);
   saveData(d); notifyDataChanged(); fillSelectLotes(); sN(`Lote ${id} eliminado`, 'ok');
 }
 
 function delVenta(id) {
-  if (!confirm(`¿Eliminar venta ${id}?`)) return;
   const d = getData();
-  d.ventas = d.ventas.filter(v => v.id!==id);
+  const venta = d.ventas.find(v => v.id === id);
+  if (!venta) return;
+  if (!venta.descontado) { sN('Primero descontá la venta (◉) antes de eliminarla', 'err'); return; }
+  const refsRetiro = (d.retiros || []).some(r => !r.descontado && r.ventaId === id);
+  if (refsRetiro) { sN(`No se puede eliminar ${id}: tiene retiros activos asociados`, 'err'); return; }
+  if (!confirm(`¿Eliminar PERMANENTEMENTE la venta ${id}? Esta acción no tiene vuelta atrás.`)) return;
+  d.ventas = d.ventas.filter(v => v.id !== id);
   saveData(d); notifyDataChanged(); sN(`Venta ${id} eliminada`, 'ok');
 }
 
 function delRetiro(id) {
-  if (!confirm(`¿Eliminar retiro ${id}?`)) return;
   const d = getData();
-  d.retiros = (d.retiros||[]).filter(r => r.id!==id);
+  const retiro = (d.retiros || []).find(r => r.id === id);
+  if (!retiro) return;
+  if (!retiro.descontado) { sN('Primero descontá el retiro (◉) antes de eliminarlo', 'err'); return; }
+  if (!confirm(`¿Eliminar PERMANENTEMENTE el retiro ${id}? Esta acción no tiene vuelta atrás.`)) return;
+  d.retiros = (d.retiros || []).filter(r => r.id !== id);
   saveData(d); notifyDataChanged(); sN(`Retiro ${id} eliminado`, 'ok');
 }
 

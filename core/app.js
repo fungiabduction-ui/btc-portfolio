@@ -111,7 +111,7 @@ function editVenta(id) {
     <div class="form-group"><label>Fecha</label><input type="date" id="me-fecha" value="${v.fecha}"></div>
     <div class="form-group"><label>BTC Vendido</label><input type="number" id="me-btcv" value="${v.btcVendido}" step="0.000001"></div>
     <div class="form-group"><label>Precio Venta</label><input type="number" id="me-pv" value="${v.precioVenta}"></div>
-    <div class="form-group"><label>Fee %</label><input type="number" id="me-feepct" value="${(v.feePct||0.00035)*100}" step="0.001"></div>`;
+    <div class="form-group"><label>Fee %</label><input type="number" id="me-feepct" value="${(typeof v.feePct === 'number' && !isNaN(v.feePct) ? v.feePct : 0.00035)*100}" step="0.001"></div>`;
   document.getElementById('modal').classList.add('open');
 }
 

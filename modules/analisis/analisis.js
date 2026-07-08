@@ -2,6 +2,7 @@ import { getMetrics } from '../../core/engine.js';
 import { fu, fbtc, fpct } from '../../core/utils.js';
 
 let _app = null;
+let _activeSubTab = 'dashboard';
 
 const ACUM_KEY = 'btc-acum-config';
 const ACUM_DEF = {
@@ -23,7 +24,7 @@ const ACUM_DEF = {
   ],
 };
 
-function loadAcumConfig() {
+export function loadAcumConfig() {
   try {
     const s = JSON.parse(localStorage.getItem(ACUM_KEY));
     if (s) return { ...ACUM_DEF, ...s, levels: s.levels || ACUM_DEF.levels };
@@ -35,7 +36,7 @@ function saveAcumConfig(cfg) {
   localStorage.setItem(ACUM_KEY, JSON.stringify(cfg));
 }
 
-function calcAcumPlan(m, cfg) {
+export function calcAcumPlan(m, cfg) {
   const oc = window.ocGlobalData;
   let capitalEfectivo;
   switch (cfg.capitalSource) {
@@ -243,14 +244,57 @@ function _acumCfgHTML(cfg, plan) {
   <button class="btn btn-outline" style="margin-top:10px;font-size:10px" onclick="acumAddLevel()">+ Agregar nivel</button>`;
 }
 
+function _guideHTML() {
+  return `
+  <div class="acum-guide-panel" id="acum-guide-panel" style="display:none">
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px;font-size:11px;line-height:1.9;color:var(--muted)">
+      <div style="color:var(--gold);font-weight:700;font-size:12px;margin-bottom:12px;letter-spacing:.3px">¿Cómo funciona el Plan de Acumulación?</div>
+
+      <div style="color:var(--text);font-weight:600;margin-bottom:4px">Concepto</div>
+      <p>El sistema define niveles de compra escalonados <em>hacia la baja</em>. Cada nivel representa un precio objetivo (ej. −20% desde el ATH) y un porcentaje de tu capital disponible a desplegar en ese punto. La idea: cuanto más cae el precio, más agresivo comprás.</p>
+
+      <div style="color:var(--text);font-weight:600;margin:10px 0 4px">Zona de activación</div>
+      <p>El plan se activa solo cuando el precio está <strong style="color:var(--gold)">por debajo de tu Breakeven</strong>. Si el precio supera el breakeven, todos los niveles cambian a estado "DISPONIBLE" (no se ejecuta nada aún). Esto evita comprar en zona de ganancias cuando no es necesario.</p>
+
+      <div style="color:var(--text);font-weight:600;margin:10px 0 4px">Estados de cada nivel</div>
+      <ul style="padding-left:16px;margin:0">
+        <li><strong style="color:var(--green)">● ACTIVO</strong> — el precio ya cruzó este nivel, podés ejecutar la compra.</li>
+        <li><strong style="color:var(--blue)">◎ PRÓXIMO</strong> — el siguiente nivel que se activará si el precio sigue cayendo.</li>
+        <li><strong style="color:var(--muted)">○ DISPONIBLE</strong> — precio sobre breakeven; nivel disponible pero sin activar.</li>
+        <li><strong style="color:var(--muted2)">✗ INACTIVO</strong> — excluido manualmente de la estrategia.</li>
+      </ul>
+
+      <div style="color:var(--text);font-weight:600;margin:10px 0 4px">Paso a paso</div>
+      <ol style="padding-left:16px;margin:0">
+        <li>Configurá el <strong>ATH de referencia</strong> (precio máximo histórico desde donde medir el drawdown).</li>
+        <li>Elegí la <strong>fuente de capital</strong>: USDT libre de tu portafolio, stables on-chain, o un monto manual.</li>
+        <li>Definí tus <strong>niveles</strong>: drawdown % y % de capital para cada uno (⚙ Configurar).</li>
+        <li>Cuando el precio caiga a un nivel ACTIVO, ejecutá manualmente la compra en el exchange por el monto indicado en la columna USDT.</li>
+        <li>Registrá la compra en <strong>Operaciones → Registrar Compra</strong> para que el portafolio se actualice.</li>
+      </ol>
+
+      <div style="color:var(--text);font-weight:600;margin:10px 0 4px">Tips</div>
+      <ul style="padding-left:16px;margin:0">
+        <li>El "Breakeven blended" muestra cómo quedaría tu breakeven si ejecutás todo el plan.</li>
+        <li>Usá más niveles con % pequeños para una acumulación más gradual y defensiva.</li>
+        <li>El objetivo BTC te muestra cuánto capital adicional necesitás para llegar a tu meta.</li>
+      </ul>
+    </div>
+  </div>`;
+}
+
 function renderAcumPlanner(m) {
   const cfg  = loadAcumConfig();
   const plan = calcAcumPlan(m, cfg);
   return `
   <div class="sec-head" style="display:flex;justify-content:space-between;align-items:center">
     <span>📈 Plan de Acumulación Inteligente</span>
-    <button class="acum-cfg-toggle" onclick="acumToggleConfig()">⚙ Configurar</button>
+    <div style="display:flex;gap:6px">
+      <button class="acum-cfg-toggle" onclick="acumToggleGuide()" style="background:none;border:1px solid var(--border);color:var(--muted);font-family:var(--font);font-size:10px;padding:4px 10px;border-radius:4px;cursor:pointer">? Guía</button>
+      <button class="acum-cfg-toggle" onclick="acumToggleConfig()">⚙ Configurar</button>
+    </div>
   </div>
+  ${_guideHTML()}
   <div class="acum-section">
     <div id="acum-status">${_acumStatusHTML(m, cfg, plan)}</div>
     <div class="table-wrap" style="margin-top:0" id="acum-table">${_acumTableHTML(plan)}</div>
@@ -280,18 +324,46 @@ const _charts = {};
 
 export function init(app) { _app = app; }
 
-export function destroy() {
+function _destroyCharts() {
   Object.values(_charts).forEach(c => { try { c.destroy(); } catch(e) {} });
   Object.keys(_charts).forEach(k => delete _charts[k]);
 }
 
+export function destroy() { _destroyCharts(); }
+
 export function render() {
   const el = document.getElementById('analisis-content');
   if (!el) return;
-  destroy();
+  _destroyCharts();
   const m = getMetrics();
   if (!m) { el.innerHTML = '<p style="color:var(--muted);padding:40px;text-align:center">Sin datos.</p>'; return; }
 
+  el.innerHTML = `
+  <div class="analisis-subtabs">
+    <button class="analisis-subtab${_activeSubTab !== 'acum' ? ' active' : ''}" onclick="analisisShowTab('dashboard',this)">📊 Análisis</button>
+    <button class="analisis-subtab${_activeSubTab === 'acum' ? ' active' : ''}" onclick="analisisShowTab('acum',this)">📈 Plan de Acumulación</button>
+  </div>
+  <div id="analisis-sub-content"></div>`;
+
+  _renderSubTab(m);
+}
+
+function _renderSubTab(m) {
+  const subEl = document.getElementById('analisis-sub-content');
+  if (!subEl) return;
+  if (!m) m = getMetrics();
+  if (!m) return;
+  _destroyCharts();
+
+  if (_activeSubTab === 'acum') {
+    try { subEl.innerHTML = renderAcumPlanner(m); }
+    catch(e) { console.error('acum planner error:', e); }
+  } else {
+    _renderDashboardContent(m, subEl);
+  }
+}
+
+function _renderDashboardContent(m, el) {
   // Allocation bars
   const invTotal2 = m.invTotal || 1;
   const dispPct  = (m.porEstado.DISPONIBLE / invTotal2 * 100).toFixed(1);
@@ -306,8 +378,9 @@ export function render() {
       <div class="math-card-title">DCA Stats</div>
       <div class="math-row"><span class="math-key">Nro. de compras</span><span class="math-val">${m.numCompras}</span></div>
       <div class="math-row"><span class="math-key">Inversión prom. por compra</span><span class="math-val gold">${fu(m.dcaTotal)}</span></div>
-      <div class="math-row"><span class="math-key">PPP global</span><span class="math-val">${fu(m.ppp)}</span></div>
+      <div class="math-row" title="Promedio ponderado de TODAS las compras históricas, incluye BTC ya vendido"><span class="math-key">PPP global (histórico)</span><span class="math-val">${fu(m.ppp)}</span></div>
       <div class="math-row"><span class="math-key">Breakeven activo</span><span class="math-val">${fu(m.breakeven)}</span></div>
+      <div class="math-row"><span class="math-key">BTC operado (total comprado)</span><span class="math-val">${fbtc(m.btcNetoTotal)}</span></div>
       <div class="math-row"><span class="math-key">Mejor lote (PNL)</span><span class="math-val green">${m.mejorLote?.id || '—'} ${fpct(m.mejorLote?.pnlLote)}</span></div>
       <div class="math-row"><span class="math-key">Peor lote (PNL)</span><span class="math-val ${(m.peorLote?.pnlLote || 0) >= 0 ? 'green' : 'red'}">${m.peorLote?.id || '—'} ${fpct(m.peorLote?.pnlLote)}</span></div>
     </div>
@@ -327,6 +400,7 @@ export function render() {
       <div class="math-row"><span class="math-key">USDT libre</span><span class="math-val green">${fu(m.usdtLibre)}</span></div>
       <div class="math-row"><span class="math-key">Equiv. BTC a precio actual</span><span class="math-val blue">${fbtc(m.usdtLibre / (m.precio || 1))}</span></div>
       <div class="math-row"><span class="math-key">Fees totales pagados</span><span class="math-val">${fu(m.feesTotal)}</span></div>
+      <div class="math-row"><span class="math-key">Dinero extraído</span><span class="math-val ${m.retirosTotales>0?'gold':''}">${fu(m.retirosTotales)}</span></div>
       <div class="math-row"><span class="math-key">Portafolio total</span><span class="math-val gold">${fu(m.portafolio)}</span></div>
     </div>
     </div>
@@ -408,15 +482,8 @@ export function render() {
     <canvas id="chart-proy" height="80"></canvas>
   </div>`;
 
-  el.innerHTML = `
-  <div class="analisis-subtabs">
-    <button class="analisis-subtab active" onclick="analisisShowTab('dashboard',this)">📊 Análisis</button>
-    <button class="analisis-subtab" onclick="analisisShowTab('acum',this)">📈 Plan de Acumulación</button>
-  </div>
-  <div id="analisis-sub-dashboard">${html}</div>
-  <div id="analisis-sub-acum" style="display:none"></div>`;
+  el.innerHTML = html;
 
-  // Chart PNL por lote
   const lotesData = m.lotesActivos.slice(0, 12);
   _charts.pnl = new Chart(document.getElementById('chart-pnl').getContext('2d'), {
     type: 'bar',
@@ -432,6 +499,7 @@ export function render() {
     },
     options: {
       responsive: true,
+      animation: false,
       plugins: {
         legend: { display: false },
         tooltip: { backgroundColor: '#0d1e2d', borderColor: '#1a3a52', borderWidth: 1, titleColor: '#f5a623', bodyColor: '#e2f0fa' }
@@ -467,6 +535,7 @@ export function render() {
     },
     options: {
       responsive: true,
+      animation: false,
       plugins: {
         legend: { labels: { color: '#6b8fa8', font: { size: 10 } } },
         tooltip: {
@@ -481,20 +550,21 @@ export function render() {
     }
   });
 
-  // Render acum planner into its sub-tab (isolated so errors don't break dashboard)
-  try {
-    const acumEl = document.getElementById('analisis-sub-acum');
-    if (acumEl) acumEl.innerHTML = renderAcumPlanner(m);
-  } catch(e) { console.error('acum planner error:', e); }
 }
 
 window.analisisShowTab = function(tab, btn) {
+  _activeSubTab = tab;
   document.querySelectorAll('.analisis-subtab').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  const dash = document.getElementById('analisis-sub-dashboard');
-  const acum = document.getElementById('analisis-sub-acum');
-  if (dash) dash.style.display = tab === 'dashboard' ? '' : 'none';
-  if (acum) acum.style.display = tab === 'acum' ? '' : 'none';
+  _renderSubTab();
+};
+
+export function updatePrice() {}
+
+window.acumToggleGuide = function() {
+  const p = document.getElementById('acum-guide-panel');
+  if (!p) return;
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
 };
 
 window.acumToggleConfig = function() {

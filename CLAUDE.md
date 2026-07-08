@@ -8,6 +8,21 @@ Sistema personal de gestión de inversiones en Bitcoin. El dueño compra BTC en 
 
 ---
 
+## Mentalidad de trabajo obligatoria
+
+Este es un motor contable con trazabilidad financiera real, no un frontend decorativo. Todo cambio debe tratarse como cambio a un sistema crítico:
+
+- **Integridad de datos por encima de todo.** Ningún cambio puede arriesgar corrupción silenciosa de `btc-motor-v5`, `oc-wallets-v2` o `btc-alerts-v1`.
+- **No hay parches visuales para bugs de datos.** Si el síntoma es visual pero la causa es de estado o cálculo, arreglar la causa, no el síntoma.
+- **Detectar race conditions antes de escribir.** localStorage no es transaccional: pensar qué pasa si `saveData()`, `ghAutoPush()` o un render se disparan a mitad de una mutación.
+- **Respetar las invariantes críticas** (tabla más abajo: soft-delete vía `descontado`, IDs secuenciales, `calcular()` pura, campos derivados nunca persistidos, etc.) antes de proponer una alternativa.
+- **Entender el pipeline real antes de tocarlo:** raw data → `calcular()` / `calcFIFO()` → `getMetrics()` (cache por `updatedAt`) → render de módulo → `_app.onDataChanged()`. No asumir side-effects — leerlos en el código.
+- **Nada de refactors estéticos ni abstracciones nuevas** sin pedido explícito.
+- **Antes de tocar el modelo de datos o `engine.js`, evaluar impacto cross-module:** qué módulos leen ese campo, si rompe export/import JSON, si rompe sync a GitHub, si rompe compatibilidad backward con registros viejos (ej. ventas sin `modo`, lotes sin campos nuevos).
+- **Si el flujo no está 100% claro, auditar primero** (leer `engine.js`, `store.js`, el módulo relevante) — no inventar semántica, no asumir.
+
+---
+
 ## Cómo correrlo
 
 ```bat
@@ -140,7 +155,7 @@ Las alertas NO se incluyen en el export JSON (son configuración local del brows
 | Invariante | Descripción |
 |---|---|
 | `descontado` = soft-delete | Nunca borrar filas, solo `descontado: true`. Los filtros usan `!l.descontado`. |
-| IDs secuenciales | BL-001, V-001, R-001 — sin gaps, sin reusar. Generados por `nLId()`, `nVId()`, `nRId()`. |
+| IDs secuenciales | BL-001, V-001, R-001 — sin gaps, sin reusar. Generados por `nextLoteId()`, `nextVentaId()`, `nextRetiroId()` (core/store.js) desde un contador persistido en `d.seq`, no desde `max(ids)+1`. |
 | `calcular()` es pura | Sin side-effects. Deriva todo desde raw data. No llama render ni API. |
 | `btcDisponible` derivado | Nunca se guarda. Se calcula via `_buildConsumoMap()`: suma BTC consumido por lote desde ventas manuales (`loteId`) y FIFO (`lotesConsumidos[]`). |
 | `usdtLibre` derivado | `netoVentas - reinversiones - retiros`. Puede ser negativo si se reinvirtió más de lo vendido. |

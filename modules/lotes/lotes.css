@@ -22,9 +22,8 @@
   margin-bottom: 5px;
 }
 .lotes-summary-value {
-  font-family: var(--sans);
-  font-size: 20px;
-  font-weight: 800;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text);
   line-height: 1;
 }

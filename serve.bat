@@ -1,4 +1,4 @@
 @echo off
-echo Iniciando BTC Portfolio en http://localhost:8080
-start "" "http://localhost:8080"
-python -m http.server 8080
+echo Iniciando BTC Portfolio en http://localhost:8888
+start /B powershell -NoProfile -Command "Start-Sleep 2; Start-Process 'http://localhost:8888'"
+python server.py 8888

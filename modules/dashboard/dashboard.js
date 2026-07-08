@@ -1,11 +1,14 @@
 import { getMetrics } from '../../core/engine.js';
+import { getData } from '../../core/store.js';
 import { fu, fbtc, fpct, d2s, sN } from '../../core/utils.js';
 import { getAlertas, saveAlertas, getBtcHistory } from '../../core/api-precio.js';
+import { loadAcumConfig, calcAcumPlan } from '../analisis/analisis.js';
 
 let _app = null;
 const _charts = {};
 let _timeframe = '1D';
 let _lastMetrics = null;
+let _todayCandle = null;
 
 // ── Chart config ──────────────────────────────────────────────────────
 const CHART_CONFIG_KEY = 'btc-chart-config';
@@ -193,6 +196,29 @@ export function destroy() {
     if (k.startsWith('ema_') || ['priceSeries','compraSeries','ventaSeries','_building'].includes(k))
       delete _charts[k];
   });
+  _todayCandle = null;
+}
+
+// ── Resumen del Plan de Acumulación (config vive en analisis.js / btc-acum-config) ──
+function _acumKpiHTML(m) {
+  try {
+    const cfg  = loadAcumConfig();
+    const plan = calcAcumPlan(m, cfg);
+    if (plan.status === 'no_data') {
+      return `<div class="dash-metric-icon">📈</div><div class="dash-metric-label">Plan Acumulación</div><div class="dash-metric-value" style="color:var(--muted)">Sin datos</div><div class="dash-metric-sub">Configurá el plan en Análisis</div>`;
+    }
+    if (plan.status === 'above_breakeven') {
+      return `<div class="dash-metric-icon">📈</div><div class="dash-metric-label">Plan Acumulación</div><div class="dash-metric-value" style="color:var(--muted)">En espera</div><div class="dash-metric-sub">se activa bajo ${fu(m.breakeven)}</div>`;
+    }
+    const lvl = plan.activeLevelIdx !== null ? plan.levels[plan.activeLevelIdx] : null;
+    if (!lvl) {
+      return `<div class="dash-metric-icon">📈</div><div class="dash-metric-label">Plan Acumulación</div><div class="dash-metric-value" style="color:var(--gold)">Bajo breakeven</div><div class="dash-metric-sub">sin nivel activo configurado</div>`;
+    }
+    return `<div class="dash-metric-icon">📈</div><div class="dash-metric-label">Plan Acumulación</div><div class="dash-metric-value" style="color:var(--green)">${fu(lvl.usdtAmount)}</div><div class="dash-metric-sub">nivel −${lvl.drawdown}% activo · target ${fu(lvl.targetPrice)}</div>`;
+  } catch (e) {
+    console.error('acum kpi error:', e);
+    return `<div class="dash-metric-icon">📈</div><div class="dash-metric-label">Plan Acumulación</div><div class="dash-metric-value" style="color:var(--muted)">—</div><div class="dash-metric-sub">error leyendo config</div>`;
+  }
 }
 
 export function render() {
@@ -261,16 +287,13 @@ export function render() {
     </div>`;
   }
 
-  // 3. Métricas — grilla con jerarquía (Breakeven y PPP span 2)
+  // 3. Métricas — grilla con jerarquía (Breakeven span 2)
   html += `<div class="dash-section">
     <div class="dash-section-title">📊 Métricas del Portafolio</div>
     <div class="dash-metric-grid">
       <div class="dash-metric" style="grid-column:span 2"><div class="dash-metric-icon">⚖️</div><div class="dash-metric-label">Breakeven</div><div class="dash-metric-value" style="color:var(--gold)">${fu(m.breakeven)}</div><div class="dash-metric-sub">precio al que la posición no pierde</div></div>
-      <div class="dash-metric" style="grid-column:span 2"><div class="dash-metric-icon">📊</div><div class="dash-metric-label">PPP Global</div><div class="dash-metric-value" style="color:var(--blue)">${fu(m.ppp)}</div><div class="dash-metric-sub">precio promedio ponderado de compra</div></div>
       <div class="dash-metric"><div class="dash-metric-icon">📉</div><div class="dash-metric-label">PNL Latente</div><div class="dash-metric-value" style="color:${m.pnlLatente>=0?'var(--green)':'var(--red)'}">${fu(m.pnlLatente)}</div></div>
-      <div class="dash-metric"><div class="dash-metric-icon">🔄</div><div class="dash-metric-label">BTC Operado</div><div class="dash-metric-value">${fbtc(m.btcNetoTotal)}</div></div>
-      <div class="dash-metric"><div class="dash-metric-icon">💸</div><div class="dash-metric-label">Fees Totales</div><div class="dash-metric-value">${fu(m.feesTotal)}</div></div>
-      <div class="dash-metric"><div class="dash-metric-icon">🏦</div><div class="dash-metric-label">Dinero Extraído</div><div class="dash-metric-value" style="color:${m.retirosTotales>0?'var(--gold)':'var(--muted)'}">${fu(m.retirosTotales)}</div></div>
+      <div class="dash-metric" style="grid-column:span 2">${_acumKpiHTML(m)}</div>
     </div>
   </div>`;
 
@@ -429,11 +452,13 @@ async function renderChartPrice(m) {
   const todayIdx = raw.findIndex(c => c.time === today);
   if (todayIdx >= 0) {
     const c = raw[todayIdx];
-    raw[todayIdx] = { time: today, open: c.open, high: Math.max(c.high, m.precio), low: Math.min(c.low, m.precio), close: m.precio };
+    _todayCandle = { time: today, open: c.open, high: Math.max(c.high, m.precio), low: Math.min(c.low, m.precio), close: m.precio };
+    raw[todayIdx] = _todayCandle;
   } else {
     const futureIdx = raw.findIndex(c => c.time > today);
     if (futureIdx >= 0) raw.splice(futureIdx);
-    raw.push({ time: today, open: m.precio, high: m.precio, low: m.precio, close: m.precio });
+    _todayCandle = { time: today, open: m.precio, high: m.precio, low: m.precio, close: m.precio };
+    raw.push(_todayCandle);
   }
 
   let data;
@@ -557,6 +582,122 @@ async function renderChartPrice(m) {
   _charts._building = false;
   _charts.price = chart;
   _charts.priceSeries = series;
+}
+
+// ── Lightweight price update (called on WebSocket tick, no full re-render) ──
+export function updatePrice() {
+  const el = document.getElementById('dash-content');
+  if (!el || !_lastMetrics) return;
+
+  const d = getData();
+  const precio = d.precioActual || _lastMetrics.precio;
+  if (!precio) return;
+
+  const valorBtcHoy = precio * _lastMetrics.btcDispTotal;
+  const portafolio  = valorBtcHoy + _lastMetrics.usdtLibre;
+
+  const vals = el.querySelectorAll('.dash-hero .dash-stat-value');
+  const subs = el.querySelectorAll('.dash-hero .dash-stat-sub');
+  if (vals.length >= 1) vals[0].textContent = fu(portafolio);
+  if (subs.length >= 2) subs[1].textContent = '≈ ' + fu(valorBtcHoy);
+
+  if (_charts.priceSeries && _todayCandle && _timeframe === '1D') {
+    _todayCandle = {
+      time: _todayCandle.time,
+      open: _todayCandle.open,
+      high: Math.max(_todayCandle.high, precio),
+      low:  Math.min(_todayCandle.low,  precio),
+      close: precio,
+    };
+    _charts.priceSeries.update(_todayCandle);
+  }
+}
+
+// ── Config window functions ───────────────────────────────────────────
+function toggleEMA(period) {
+  const cfg = loadChartConfig();
+  const ema = cfg.emas.find(e => e.period === period);
+  if (!ema) return;
+  ema.active = !ema.active;
+  saveChartConfig(cfg);
+  _rebuildChart();
+}
+
+function saveChartColor(key, value) {
+  const cfg = loadChartConfig();
+  cfg[key] = value;
+  saveChartConfig(cfg);
+  _rebuildChart();
+}
+
+function addEMA() {
+  const cfg = loadChartConfig();
+  const existing = cfg.emas.map(e => e.period);
+  const candidates = [21, 50, 13, 34, 150, 300];
+  const period = candidates.find(p => !existing.includes(p)) || (Math.max(...existing) + 10);
+  cfg.emas.push({ period, color: '#e879f9', active: true });
+  saveChartConfig(cfg);
+  renderEMAConfig();
+  _rebuildChart();
+}
+
+function removeEMA(period) {
+  const cfg = loadChartConfig();
+  cfg.emas = cfg.emas.filter(e => e.period !== period);
+  saveChartConfig(cfg);
+  renderEMAConfig();
+  _rebuildChart();
+}
+
+function updateEMAPeriod(oldPeriod, newPeriod) {
+  const p = parseInt(newPeriod, 10);
+  if (!p || p <= 0) return;
+  const cfg = loadChartConfig();
+  const ema = cfg.emas.find(e => e.period === oldPeriod);
+  if (!ema) return;
+  ema.period = p;
+  saveChartConfig(cfg);
+  renderEMAConfig();
+  _rebuildChart();
+}
+
+function updateEMAColor(period, color) {
+  const cfg = loadChartConfig();
+  const ema = cfg.emas.find(e => e.period === period);
+  if (!ema) return;
+  ema.color = color;
+  saveChartConfig(cfg);
+  _rebuildChart();
+}
+
+function renderEMAConfig() {
+  const el = document.getElementById('cfg-ema-list');
+  if (!el) return;
+  const cfg = loadChartConfig();
+  const syncP = (id, key) => { const inp = document.getElementById(id); if (inp) inp.value = cfg[key]; };
+  syncP('cfg-candle-up',   'candleUp');
+  syncP('cfg-candle-down', 'candleDown');
+  syncP('cfg-dot-buy',     'dotBuy');
+  syncP('cfg-dot-sell',    'dotSell');
+  if (!cfg.emas.length) {
+    el.innerHTML = '<p style="color:var(--muted);font-size:11px">Sin EMAs configuradas.</p>';
+    return;
+  }
+  el.innerHTML = `<div class="cfg-ema-list">${cfg.emas.map(e => `
+    <div class="cfg-ema-row">
+      <label>Período</label>
+      <input type="number" min="1" max="500" value="${e.period}"
+        onchange="updateEMAPeriod(${e.period}, this.value)">
+      <label>Color</label>
+      <input type="color" value="${e.color}"
+        oninput="updateEMAColor(${e.period}, this.value)">
+      <label class="cfg-ema-active">
+        <input type="checkbox" ${e.active ? 'checked' : ''}
+          onchange="toggleEMA(${e.period})">
+        Activa
+      </label>
+      <button class="cfg-ema-remove" onclick="removeEMA(${e.period})">×</button>
+    </div>`).join('')}</div>`;
 }
 
 window.agregarAlerta     = agregarAlerta;

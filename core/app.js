@@ -4,12 +4,12 @@ import { fetchPrecio, updHeader, initPrecioWS } from './api-precio.js';
 import { ghAutoPush, ghLoadConfig } from './api-github.js';
 import { sN, d2s } from './utils.js';
 
-import { init as dashInit, render as dashRender, destroy as dashDestroy } from '../modules/dashboard/dashboard.js';
+import { init as dashInit, render as dashRender, destroy as dashDestroy, updatePrice as dashUpdatePrice } from '../modules/dashboard/dashboard.js';
 import { init as lotesInit, render as lotesRender, destroy as lotesDestroy } from '../modules/lotes/lotes.js';
 import { init as ventasInit, render as ventasRender, destroy as ventasDestroy } from '../modules/ventas/ventas.js';
 import { init as opsInit, render as opsRender, destroy as opsDestroy, fillSelectLotes, fillSelectVentas } from '../modules/operaciones/operaciones.js';
 import { init as retirosInit, render as retirosRender, destroy as retirosDestroy } from '../modules/retiros/retiros.js';
-import { init as analisisInit, render as analisisRender, destroy as analisisDestroy } from '../modules/analisis/analisis.js';
+import { init as analisisInit, render as analisisRender, destroy as analisisDestroy, updatePrice as analisisUpdatePrice } from '../modules/analisis/analisis.js';
 import { init as onchainInit, render as onchainRender, destroy as onchainDestroy } from '../modules/onchain/onchain.js';
 import { init as syncInit, render as syncRender, destroy as syncDestroy } from '../modules/sync/sync.js';
 import { init as datosInit, render as datosRender, destroy as datosDestroy } from '../modules/datos/datos.js';
@@ -64,7 +64,7 @@ export function showTab(name, btn) {
 
   if (name === 'operaciones') { fillSelectLotes(); fillSelectVentas(); }
   if (name === 'retiros')     { fillSelectVentas(); }
-  if (name === 'config')      ghLoadConfig();
+  if (name === 'config')      { ghLoadConfig(); window.renderEMAConfig?.(); }
 
   if (MODULES[name]?.render) MODULES[name].render();
 }
@@ -259,7 +259,8 @@ window.hardReset  = hardReset;
 // ── Cross-module event listeners ──────────────────────────────────────
 window.addEventListener('precio:updated', () => {
   updHeader();
-  if (_activeTab === 'dashboard' || _activeTab === 'analisis') renderActiveTab();
+  if (_activeTab === 'dashboard') dashUpdatePrice();
+  else if (_activeTab === 'analisis') analisisUpdatePrice();
 });
 
 // Scan on-chain completo — re-renderizar el tab activo si muestra datos on-chain

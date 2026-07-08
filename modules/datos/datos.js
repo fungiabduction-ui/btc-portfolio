@@ -112,13 +112,21 @@ function setPrecioManual() {
   sN(`Precio actualizado: $${p.toLocaleString()}`, 'ok');
 }
 
-function exportarJSON() {
+async function exportarJSON() {
   const d = getData(); if (!d) { sN('Sin datos', 'err'); return; }
-  // Incluir wallets on-chain para no perderlas al migrar entre orígenes
   let ocWallets = [];
   try { ocWallets = JSON.parse(localStorage.getItem('oc-wallets-v2')) || []; } catch {}
-  const export_ = { ...d, _ocWallets: ocWallets };
-  const blob = new Blob([JSON.stringify(export_, null, 2)], { type: 'application/json' });
+  let acumConfig = null;
+  try { acumConfig = JSON.parse(localStorage.getItem('btc-acum-config')) || null; } catch {}
+  const export_ = { ...d, _ocWallets: ocWallets, _acumConfig: acumConfig };
+  const json = JSON.stringify(export_, null, 2);
+  // Guardar en carpeta btcportfolio_backup via servidor local
+  try {
+    const res = await fetch('/save-backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: json });
+    if (res.ok) sN('Backup guardado en btcportfolio_backup/', 'ok');
+  } catch {}
+  // Descarga en el browser también
+  const blob = new Blob([json], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = 'btc-portfolio-' + new Date().toISOString().split('T')[0] + '.json'; a.click();
 }

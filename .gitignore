@@ -1,0 +1,21 @@
+# Datos financieros — van al repo privado btc-portfolio-data, nunca acá
+btc-datos.json
+btc-portfolio-*.json
+btcportfolio_backup/
+
+# Credenciales y tokens — NUNCA al repo
+token*.txt
+*.token
+.env*
+secrets*
+
+# Backups viejos / material no versionado del proyecto
+OLD/
+*.jpeg
+*.jpg
+*.png
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -70,7 +70,11 @@ function procesarXlsx(file) {
           const rf = row['Fecha Venta'];
           if (rf instanceof Date) fecha = rf.toISOString().split('T')[0];
           else if (typeof rf === 'string') fecha = rf.split('T')[0];
-          const loteId = 'BL-' + String(Math.round(parseFloat(rawLote))).padStart(3, '0');
+          const rawLoteStr = String(rawLote).trim();
+          const loteMatch = rawLoteStr.match(/^BL-(\d+)$/);
+          const loteNum = loteMatch ? parseInt(loteMatch[1], 10) : Math.round(parseFloat(rawLoteStr));
+          if (!Number.isFinite(loteNum)) return; // no se pudo resolver el lote de esta fila, se ignora
+          const loteId = 'BL-' + String(loteNum).padStart(3, '0');
           const isDupe = existing.ventas.some(v =>
             v.loteId === loteId && v.fecha === fecha &&
             Math.abs(v.btcVendido - btcV) < 1e-9 && Math.abs(v.precioVenta - pv) < 1e-9);

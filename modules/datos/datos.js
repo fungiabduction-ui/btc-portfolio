@@ -1,4 +1,4 @@
-import { getData, saveData, emptyData } from '../../core/store.js';
+import { getData, saveData, emptyData, nextLoteId, nextVentaId } from '../../core/store.js';
 import { d2s, sN, fu, fbtc, fpct } from '../../core/utils.js';
 import { getMetrics } from '../../core/engine.js';
 
@@ -28,20 +28,17 @@ function procesarXlsx(file) {
     try {
       const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true, cellFormula: true });
       const existing = getData() || emptyData();
-      const existV = new Set(existing.lotes.map(l => l.id));
-      const existS = new Set((existing.ventas || []).map(v => v.id));
       let addL = 0, addV = 0, skipL = 0, skipV = 0;
 
-      // LOTES
+      // LOTES — dedupe por "Orden Compra" (id real del exchange), no por un contador de fila
       const shL = wb.SheetNames.find(n => n.includes('COMPRAS') || n.toLowerCase().includes('lotes'));
       if (shL) {
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[shL], { defval: '' });
-        let idx = 1;
+        const existingOrdenes = new Set(existing.lotes.map(l => l.orden).filter(Boolean));
         rows.forEach(row => {
           if (!row['Fecha Compra'] || !row['Inversión (USDT)']) return;
-          const idNum = parseFloat(row['Lote ID']) || idx;
-          const id = 'BL-' + String(Math.round(idNum)).padStart(3, '0');
-          if (existV.has(id)) { skipL++; return; }
+          const orden = String(row['Orden Compra'] || '').trim();
+          if (orden && existingOrdenes.has(orden)) { skipL++; return; }
           let fecha = '';
           const rf = row['Fecha Compra'];
           if (rf instanceof Date) fecha = rf.toISOString().split('T')[0];
@@ -52,32 +49,39 @@ function procesarXlsx(file) {
           const pc = parseFloat(row['Precio Compra']) || 0;
           const btcNeto = parseFloat(row['BTC Neto historico']) || parseFloat(row['BTC Neto']) || (invNeta / pc) || 0;
           if (!inv || !pc) return;
+          const id = nextLoteId(existing);
           existing.lotes.push({ id, fecha, fechaDisplay: d2s(fecha), exchange: String(row['Exchange'] || 'BINGX'),
-            inversion: inv, fee, invNeta, precioCompra: pc, btcNeto, orden: String(row['Orden Compra'] || ''), nota: '', ts: fecha ? new Date(fecha).getTime() : Date.now() });
-          existV.add(id); addL++; idx++;
+            inversion: inv, fee, invNeta, precioCompra: pc, btcNeto, orden, nota: '', ts: fecha ? new Date(fecha).getTime() : Date.now() });
+          if (orden) existingOrdenes.add(orden);
+          addL++;
         });
       }
 
-      // VENTAS
+      // VENTAS — dedupe por (lote, fecha, btc, precio); fee real de la fila si está presente
       const shV = wb.SheetNames.find(n => n.includes('VENTAS'));
       if (shV) {
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[shV], { defval: '' });
-        let vi = 1;
         rows.forEach(row => {
           const rawLote = row['Lote ID'];
           const btcV = parseFloat(row['BTC Vendido']) || 0;
           const pv = parseFloat(row['Precio Venta']) || 0;
           if (!rawLote || String(rawLote) === 'Global' || !btcV || !pv) return;
-          const vid = 'V-' + String(vi).padStart(3, '0');
-          if (existS.has(vid)) { skipV++; return; }
           let fecha = '';
           const rf = row['Fecha Venta'];
           if (rf instanceof Date) fecha = rf.toISOString().split('T')[0];
           else if (typeof rf === 'string') fecha = rf.split('T')[0];
-          existing.ventas.push({ id: vid, fecha, fechaDisplay: d2s(fecha),
-            loteId: 'BL-' + String(Math.round(parseFloat(rawLote))).padStart(3, '0'),
-            btcVendido: btcV, precioVenta: pv, feePct: 0.00035, nota: '', ts: fecha ? new Date(fecha).getTime() : Date.now() });
-          existS.add(vid); addV++; vi++;
+          const loteId = 'BL-' + String(Math.round(parseFloat(rawLote))).padStart(3, '0');
+          const isDupe = existing.ventas.some(v =>
+            v.loteId === loteId && v.fecha === fecha &&
+            Math.abs(v.btcVendido - btcV) < 1e-9 && Math.abs(v.precioVenta - pv) < 1e-9);
+          if (isDupe) { skipV++; return; }
+          const bruto = btcV * pv;
+          const feeUsdt = parseFloat(row['Fee Venta (USDT)']);
+          const feePct = (!isNaN(feeUsdt) && bruto > 0) ? feeUsdt / bruto : 0.00035;
+          existing.ventas.push({ id: nextVentaId(existing), fecha, fechaDisplay: d2s(fecha),
+            loteId, modo: 'manual',
+            btcVendido: btcV, precioVenta: pv, feePct, nota: '', ts: fecha ? new Date(fecha).getTime() : Date.now() });
+          addV++;
         });
       }
 

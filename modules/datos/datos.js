@@ -188,19 +188,31 @@ function importarJSON(input) {
     try {
       const d = JSON.parse(e.target.result);
       if (!Array.isArray(d.lotes)) throw new Error('Formato inválido — falta campo "lotes"');
-      // Restaurar wallets on-chain si estaban en el backup
-      const walletsRestored = Array.isArray(d._ocWallets) && d._ocWallets.length;
-      if (walletsRestored) {
+      if (d.ventas !== undefined && !Array.isArray(d.ventas)) throw new Error('Formato inválido — "ventas" no es un array');
+      if (d.retiros !== undefined && !Array.isArray(d.retiros)) throw new Error('Formato inválido — "retiros" no es un array');
+
+      // Restaurar wallets on-chain si el campo está presente (incluso [] explícito = "sin wallets")
+      const hasWalletsField = Object.prototype.hasOwnProperty.call(d, '_ocWallets') && Array.isArray(d._ocWallets);
+      if (hasWalletsField) {
         localStorage.setItem('oc-wallets-v2', JSON.stringify(d._ocWallets));
       }
-      const { _ocWallets, ...portfolioData } = d;
+      // Restaurar plan de acumulación si el campo está presente (incluso null explícito = "sin config")
+      const hasAcumField = Object.prototype.hasOwnProperty.call(d, '_acumConfig');
+      if (hasAcumField) {
+        if (d._acumConfig && typeof d._acumConfig === 'object') {
+          localStorage.setItem('btc-acum-config', JSON.stringify(d._acumConfig));
+        } else {
+          localStorage.removeItem('btc-acum-config');
+        }
+      }
+      const { _ocWallets, _acumConfig, ...portfolioData } = d;
       saveData(portfolioData);
       window.dispatchEvent(new CustomEvent('data:loaded'));
       if (_app && typeof _app.onDataChanged === 'function') _app.onDataChanged();
-      // Re-escanear con las wallets restauradas (ocScanAll re-lee localStorage internamente)
-      if (walletsRestored) setTimeout(() => { if (typeof window.ocScanAll === 'function') window.ocScanAll(); }, 300);
-      const walletMsg = d._ocWallets?.length ? ` · ${d._ocWallets.length} wallets on-chain` : '';
-      const msg = `✅ ${d.lotes.length} lotes · ${(d.ventas||[]).length} ventas · ${(d.retiros||[]).length} retiros${walletMsg} importados`;
+      if (hasWalletsField && d._ocWallets.length) setTimeout(() => { if (typeof window.ocScanAll === 'function') window.ocScanAll(); }, 300);
+      const walletMsg = hasWalletsField ? ` · ${d._ocWallets.length} wallets on-chain` : '';
+      const acumMsg = hasAcumField && d._acumConfig ? ' · plan de acumulación' : '';
+      const msg = `✅ ${d.lotes.length} lotes · ${(d.ventas||[]).length} ventas · ${(d.retiros||[]).length} retiros${walletMsg}${acumMsg} importados`;
       if (st) { st.style.color = 'var(--green)'; st.textContent = msg; }
       sN('JSON importado', 'ok');
     } catch(err) {

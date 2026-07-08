@@ -26,10 +26,29 @@ Este es un motor contable con trazabilidad financiera real, no un frontend decor
 ## Cómo correrlo
 
 ```bat
-serve.bat        ← doble click, abre http://localhost:8080
+serve.bat        ← doble click, abre http://localhost:8888
 ```
 
 Requiere Python instalado. Es una SPA vanilla sin build step.
+
+---
+
+## Repos y deploy
+
+El código y los datos financieros viven en **repos separados** — nunca mezclar:
+
+| Repo | Visibilidad | Contenido |
+|---|---|---|
+| `fungiabduction-ui/btc-portfolio` | **Público** | Todo el código (index.html, core/, modules/, assets/). Sirve como GitHub Pages. |
+| `fungiabduction-ui/btc-portfolio-data` | **Privado** | Solo `btc-datos.json` (backup real del usuario). Nunca código. |
+
+**Acceso desde internet:** https://fungiabduction-ui.github.io/btc-portfolio/ (GitHub Pages, rama `main`, root `/`).
+
+**Config → GitHub Sync** en la app debe apuntar al repo de **datos** (`btc-portfolio-data`), no al de código — es ahí donde vive `btc-datos.json` que restaura `ghPull()`. El PAT necesita scope `repo`.
+
+`.gitignore` excluye de por vida del repo de código: `btc-datos.json`, `btc-portfolio-*.json`, `btcportfolio_backup/`, `token*.txt`/`*.token`/`.env*`/`secrets*`, `OLD/`, imágenes sueltas, y `.superpowers/` (estado interno de Claude Code).
+
+⚠️ **Incidente conocido:** antes de publicar el repo de código, se encontraron xpubs/API keys reales del usuario hardcodeados en `modules/onchain/onchain.js` (array `DEFAULT_WALLETS`) y en botones "quick add" de `index.html` — arrastrados desde el commit inicial del proyecto. Se limpiaron y el historial de git se rehizo desde cero (squash a un solo commit) antes de publicar. **Ver la invariante de seguridad más abajo.**
 
 ---
 
@@ -161,6 +180,7 @@ Las alertas NO se incluyen en el export JSON (son configuración local del brows
 | `usdtLibre` derivado | `netoVentas - reinversiones - retiros`. Puede ser negativo si se reinvirtió más de lo vendido. |
 | `saveData()` no hace push | `ghAutoPush()` lo llama `app.notifyDataChanged()`, no `saveData()`. El precio tampoco dispara push. |
 | Export JSON incluye wallets | `_ocWallets` se embebe en el JSON para portabilidad entre orígenes (localhost vs file://) |
+| Nunca hardcodear secretos reales en el código | Ni xpubs, ni API keys, ni tokens como "default" o "quick add". El repo de código es **público** — cualquier wallet/credencial real solo vive en `localStorage` del usuario o en el repo privado `btc-portfolio-data`. Ya pasó una vez (ver "Repos y deploy" arriba); no repetir. |
 
 ---
 
@@ -204,7 +224,7 @@ portafolio       = valorBtcHoy + usdtLibre
 | API | Uso | Clave |
 |---|---|---|
 | CoinGecko (free) | Precio BTC en tiempo real, high/low 24h | Sin auth |
-| GitHub REST API | Backup/sync de datos a repo privado | PAT en localStorage `btc-gh-config` |
+| GitHub REST API | Backup/sync de datos a `btc-portfolio-data` (repo privado) | PAT en localStorage `btc-gh-config` |
 | mempool.space / blockstream.info | Balance y txs BTC on-chain para addresses y zpubs | Sin auth |
 | Google Apps Script proxy | Balance de wallets BSC y BingX (evita CORS) | URL hardcodeada en `onchain-api.js` |
 
@@ -280,6 +300,6 @@ Wallets del usuario (guardadas en `oc-wallets-v2`):
 
 - **No hay build step.** Es ES Modules puro. Todos los imports son rutas relativas.
 - **No hay TypeScript.** El proyecto es vanilla JS intencional.
-- **El monolito original** (`btc(wallet).html`) sigue en la carpeta padre como backup de referencia.
+- **El monolito original** (`btc(wallet).html` y variantes) vive en `OLD/` — gitignored, no se sube al repo público.
 - **Para testear:** abrir F12 → Console. Si hay errores de módulos o de APIs, aparecen ahí.
-- **GitHub sync** usa un PAT (Personal Access Token) guardado en localStorage, nunca viaja al servidor salvo a la API de GitHub. El token nunca se incluye en exports JSON.
+- **GitHub sync** usa un PAT (Personal Access Token) guardado en localStorage, nunca viaja al servidor salvo a la API de GitHub. El token nunca se incluye en exports JSON. Nunca pegar el PAT en la URL de un remoto git (`git remote add origin https://TOKEN@...`) — queda en texto plano en `.git/config`.

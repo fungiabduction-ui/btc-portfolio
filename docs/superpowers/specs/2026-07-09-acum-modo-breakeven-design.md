@@ -154,10 +154,96 @@ Se agrega un párrafo breve explicando los dos modos y la diferencia del gate, s
 
 ---
 
+## Extensión 1 — Alerta automática por nivel
+
+Cada fila de la tabla con `rowStatus` `next` o `available` (todavía no cruzada) muestra un botón 🔔 que crea una alerta de precio en el sistema ya existente (`core/api-precio.js` → `getAlertas()`/`saveAlertas()`, key `btc-alerts-v1`), con `tipo: 'below'` y `precio: targetPrice` del nivel. Evita tener que vigilar el precio manualmente para saber cuándo se activa un nivel.
+
+**`modules/analisis/analisis.js`:**
+```js
+import { getAlertas, saveAlertas } from '../../core/api-precio.js';
+import { sN } from '../../core/utils.js';   // se suma al import existente de fu/fbtc
+
+window.acumCreateAlert = function(idx) {
+  const m = getMetrics();
+  if (!m) return;
+  const cfg  = loadAcumConfig();
+  const plan = calcAcumPlan(m, cfg);
+  const lvl  = plan.levels[idx];
+  if (!lvl) return;
+
+  const alertas = getAlertas();
+  const dup = alertas.some(a => !a.disparada && a.tipo === 'below' && Math.abs(a.precio - lvl.targetPrice) < 0.01);
+  if (dup) { sN('Ya existe una alerta en ese precio', 'warn'); return; }
+
+  const create = () => {
+    alertas.push({ id: 'A-' + Date.now(), precio: lvl.targetPrice, tipo: 'below', disparada: false, ts: Date.now() });
+    saveAlertas(alertas);
+    sN(`Alerta creada en ${fu(lvl.targetPrice)}`, 'ok');
+  };
+  if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    Notification.requestPermission().then(create);
+  } else {
+    create();
+  }
+};
+```
+
+**`_acumTableHTML(plan)`** — agrega el botón en la celda de Estado:
+```js
+const alertBtn = (l.rowStatus === 'next' || l.rowStatus === 'available')
+  ? `<button class="acum-alert-btn" onclick="acumCreateAlert(${i})" title="Crear alerta en ${fu(l.targetPrice)}">🔔</button>`
+  : '';
+// dentro del <td> de Estado: `<span class="acum-badge ...">...</span>${alertBtn}`
+```
+
+**CSS nuevo (`assets/base.css`):**
+```css
+.acum-alert-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 11px; margin-left: 6px; padding: 0 2px; }
+.acum-alert-btn:hover { color: var(--gold); }
+```
+
+**Deduplicación:** compara contra alertas no disparadas del mismo tipo con precio dentro de $0.01 — evita crear alertas duplicadas si el usuario clickea dos veces el mismo nivel.
+
+---
+
+## Extensión 2 — Métrica "Mejora vs comprar todo hoy"
+
+Nueva métrica en el panel de Resultados: compara el `blendedBE` del plan (ejecutando los niveles activos escalonados) contra el breakeven que resultaría de desplegar el **mismo monto total** (`totalUsdt`) de una sola vez al precio actual. Cuantifica el beneficio real de escalonar en vez de comprar todo junto.
+
+**`calcAcumPlan(m, cfg)`** — agregar después del cálculo de `blendedBE`:
+```js
+const btcIfNow      = m.precio > 0 ? totalUsdt / m.precio : 0;
+const btcAfterIfNow = (m.btcDispTotal || 0) + btcIfNow;
+const beIfNow        = btcAfterIfNow > 0 ? (invActiva + totalUsdt) / btcAfterIfNow : 0;
+const improvementPct = (beIfNow > 0 && totalUsdt > 0) ? (beIfNow - blendedBE) / beIfNow * 100 : 0;
+```
+Se agregan `beIfNow` e `improvementPct` al objeto retornado por `calcAcumPlan`.
+
+**Nota:** usa `totalUsdt` (lo que el plan realmente despliega, según `pctAllocated`), no `capitalEfectivo` completo — así la comparación es "misma plata, distinta ejecución" (escalonado vs. todo de una vez), no "toda tu plata ahora vs. una fracción escalonada".
+
+**`_acumResultsHTML(m, cfg, plan)`** — agrega una 4ª card:
+```js
+const improvCard = plan.totals.usdtPlan > 0
+  ? `<div class="acum-result-card">
+       <div class="acum-result-label">Mejora vs comprar todo hoy</div>
+       <div class="acum-result-value" style="color:${plan.improvementPct > 0 ? 'var(--green)' : 'var(--muted)'}">
+         ${plan.improvementPct > 0 ? '−' + plan.improvementPct.toFixed(2) + '%' : 'Sin diferencia'}
+       </div>
+       <div class="acum-result-sub">${fu(plan.blendedBE)} escalonado vs ${fu(plan.beIfNow)} de una vez</div>
+     </div>`
+  : '';
+// se agrega dentro de .acum-results, después de la card de gap/surplus
+```
+
+**CSS:** el grid `.acum-results` pasa de `repeat(3, 1fr)` a `repeat(auto-fit, minmax(180px, 1fr))` para acomodar la 4ª card sin romper el layout en pantallas angostas (wrap a 2×2).
+
+---
+
 ## Archivos modificados
 
 | Archivo | Cambio |
 |---|---|
-| `modules/analisis/analisis.js` | Ver tabla de funciones arriba |
+| `modules/analisis/analisis.js` | Ver tablas de funciones arriba (modo ATH/Breakeven + Extensión 1 + Extensión 2) |
+| `assets/base.css` | `.acum-alert-btn` (nuevo) + `.acum-results` grid ajustado a `auto-fit` |
 
-**NO tocar:** `core/`, `engine.js`, `store.js`, `modules/dashboard/dashboard.js`, `assets/base.css` (los pills de modo reusan `.acum-source-btn` existente, no requiere CSS nuevo).
+**NO tocar:** `core/engine.js`, `core/store.js`, `modules/dashboard/dashboard.js`. `core/api-precio.js` solo se **importa** (no se modifica) para reusar `getAlertas`/`saveAlertas`.

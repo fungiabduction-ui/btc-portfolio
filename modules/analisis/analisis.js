@@ -635,6 +635,17 @@ window.analisisShowTab = function(tab, btn) {
 
 export function updatePrice() {}
 
+function _levelsKey(cfg) {
+  return cfg.mode === 'breakeven' ? 'levelsBreakeven' : 'levelsAth';
+}
+
+window.acumSetMode = function(mode) {
+  const cfg = loadAcumConfig();
+  cfg.mode = mode === 'breakeven' ? 'breakeven' : 'ath';
+  saveAcumConfig(cfg);
+  _acumRefresh();
+};
+
 window.acumToggleGuide = function() {
   const p = document.getElementById('acum-guide-panel');
   if (!p) return;
@@ -683,14 +694,16 @@ window.acumSetGoal = function(value) {
 
 window.acumSetNumLevels = function(n) {
   const cfg = loadAcumConfig();
-  if (cfg.levels.length < n) {
-    while (cfg.levels.length < n) {
-      const last = cfg.levels[cfg.levels.length - 1] || { drawdown: 0, capitalPct: 5 };
+  const key = _levelsKey(cfg);
+  const arr = cfg[key];
+  if (arr.length < n) {
+    while (arr.length < n) {
+      const last = arr[arr.length - 1] || { drawdown: 0, capitalPct: 5 };
       const newDrawdown = Math.min(99, last.drawdown + 5);
-      cfg.levels.push({ drawdown: newDrawdown, capitalPct: 5, active: true });
+      arr.push({ drawdown: newDrawdown, capitalPct: 5, active: true });
     }
   } else {
-    cfg.levels = cfg.levels.slice(0, n);
+    cfg[key] = arr.slice(0, n);
   }
   saveAcumConfig(cfg);
   _acumRefresh();
@@ -698,8 +711,9 @@ window.acumSetNumLevels = function(n) {
 
 window.acumToggleLevel = function(idx) {
   const cfg = loadAcumConfig();
-  if (!cfg.levels[idx]) return;
-  cfg.levels[idx].active = !cfg.levels[idx].active;
+  const key = _levelsKey(cfg);
+  if (!cfg[key][idx]) return;
+  cfg[key][idx].active = !cfg[key][idx].active;
   saveAcumConfig(cfg);
   _acumRefresh();
 };
@@ -708,8 +722,9 @@ window.acumUpdateLevelDrawdown = function(idx, value) {
   const v = parseInt(value, 10);
   if (!v || v <= 0 || v >= 100) return;
   const cfg = loadAcumConfig();
-  if (!cfg.levels[idx]) return;
-  cfg.levels[idx].drawdown = v;
+  const key = _levelsKey(cfg);
+  if (!cfg[key][idx]) return;
+  cfg[key][idx].drawdown = v;
   saveAcumConfig(cfg);
   _acumRefresh();
 };
@@ -718,24 +733,27 @@ window.acumUpdateLevelPct = function(idx, value) {
   const v = parseFloat(value);
   if (isNaN(v) || v < 0) return;
   const cfg = loadAcumConfig();
-  if (!cfg.levels[idx]) return;
-  cfg.levels[idx].capitalPct = v;
+  const key = _levelsKey(cfg);
+  if (!cfg[key][idx]) return;
+  cfg[key][idx].capitalPct = v;
   saveAcumConfig(cfg);
   _acumRefresh();
 };
 
 window.acumRemoveLevel = function(idx) {
   const cfg = loadAcumConfig();
-  cfg.levels.splice(idx, 1);
+  const key = _levelsKey(cfg);
+  cfg[key].splice(idx, 1);
   saveAcumConfig(cfg);
   _acumRefresh();
 };
 
 window.acumAddLevel = function() {
   const cfg = loadAcumConfig();
-  const last = cfg.levels[cfg.levels.length - 1] || { drawdown: 0, capitalPct: 5 };
+  const key = _levelsKey(cfg);
+  const last = cfg[key][cfg[key].length - 1] || { drawdown: 0, capitalPct: 5 };
   const newDrawdown = Math.min(99, last.drawdown + 5);
-  cfg.levels.push({ drawdown: newDrawdown, capitalPct: 5, active: true });
+  cfg[key].push({ drawdown: newDrawdown, capitalPct: 5, active: true });
   saveAcumConfig(cfg);
   _acumRefresh();
 };

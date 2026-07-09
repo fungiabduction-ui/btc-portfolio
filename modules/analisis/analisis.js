@@ -68,18 +68,33 @@ export function calcAcumPlan(m, cfg) {
     default:          capitalEfectivo = Math.max(0, m.usdtLibre) + (oc?.stableUSD || 0);
   }
 
-  const currentDrawdown = cfg.ath > 0 ? (cfg.ath - m.precio) / cfg.ath * 100 : 0;
-  const aboveBreakeven  = !m.breakeven || m.precio >= m.breakeven;
+  const mode = cfg.mode === 'breakeven' ? 'breakeven' : 'ath';
+  const referencePrice = mode === 'breakeven' ? (m.breakeven || 0) : cfg.ath;
+  const sourceLevels   = mode === 'breakeven' ? cfg.levelsBreakeven : cfg.levelsAth;
 
-  const levels = cfg.levels.map(l => {
-    const targetPrice = cfg.ath * (1 - l.drawdown / 100);
+  if (mode === 'breakeven' && !m.breakeven) {
+    const btcAfterPlan = m.btcDispTotal || 0;
+    return {
+      mode, capitalEfectivo, currentDrawdown: 0, status: 'no_data', activeLevelIdx: null,
+      referencePrice: 0, levels: [],
+      totals: { usdtPlan: 0, btcPlan: 0, pctAllocated: 0, activeCount: 0 },
+      blendedBE: 0, btcAfterPlan, btcGoalGap: cfg.btcGoal - btcAfterPlan, capitalNeeded: 0,
+      beIfNow: 0, improvementPct: 0,
+    };
+  }
+
+  const currentDrawdown = referencePrice > 0 ? (referencePrice - m.precio) / referencePrice * 100 : 0;
+  const aboveBreakeven  = !m.breakeven || m.precio >= m.breakeven; // gate — solo aplica en modo ath
+
+  const levels = sourceLevels.map(l => {
+    const targetPrice = referencePrice * (1 - l.drawdown / 100);
     const usdtAmount  = capitalEfectivo * l.capitalPct / 100;
     const btcAmount   = targetPrice > 0 ? usdtAmount / targetPrice : 0;
     let rowStatus;
-    if (!l.active)           rowStatus = 'off';
-    else if (aboveBreakeven) rowStatus = 'available';
-    else if (targetPrice >= m.precio) rowStatus = 'active';
-    else                     rowStatus = 'next';
+    if (!l.active)                            rowStatus = 'off';
+    else if (mode === 'ath' && aboveBreakeven) rowStatus = 'available';
+    else if (targetPrice >= m.precio)          rowStatus = 'active';
+    else                                       rowStatus = 'next';
     return { ...l, targetPrice, usdtAmount, btcAmount, rowStatus };
   });
 
@@ -96,18 +111,27 @@ export function calcAcumPlan(m, cfg) {
   const avgPlanPrice  = totalBtc > 0 ? totalUsdt / totalBtc : m.precio;
   const capitalNeeded = btcGoalGap > 0 ? btcGoalGap * avgPlanPrice : 0;
 
-  const status = !m.breakeven ? 'no_data'
-    : aboveBreakeven ? 'above_breakeven' : 'active';
+  // Extensión 2: mejora vs desplegar el mismo monto total (totalUsdt) de una sola vez hoy
+  const btcIfNow       = m.precio > 0 ? totalUsdt / m.precio : 0;
+  const btcAfterIfNow  = (m.btcDispTotal || 0) + btcIfNow;
+  const beIfNow        = btcAfterIfNow > 0 ? (invActiva + totalUsdt) / btcAfterIfNow : 0;
+  const improvementPct = (beIfNow > 0 && totalUsdt > 0) ? (beIfNow - blendedBE) / beIfNow * 100 : 0;
 
   const activeLevelIdx = levels.reduce((best, l, i) =>
     l.rowStatus === 'active' && (best === null || l.drawdown > levels[best].drawdown) ? i : best
   , null);
 
+  let status;
+  if (!m.breakeven)      status = 'no_data';
+  else if (mode === 'ath') status = aboveBreakeven ? 'above_breakeven' : 'active';
+  else                    status = activeLevelIdx !== null ? 'active' : 'waiting';
+
   return {
-    capitalEfectivo, currentDrawdown, status, activeLevelIdx,
+    mode, capitalEfectivo, currentDrawdown, status, activeLevelIdx, referencePrice,
     levels,
     totals: { usdtPlan: totalUsdt, btcPlan: totalBtc, pctAllocated, activeCount: actives.length },
     blendedBE, btcAfterPlan, btcGoalGap, capitalNeeded,
+    beIfNow, improvementPct,
   };
 }
 

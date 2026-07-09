@@ -8,9 +8,10 @@ const ACUM_KEY = 'btc-acum-config';
 const ACUM_DEF = {
   ath: 126100,
   btcGoal: 10,
+  mode: 'ath', // 'ath' | 'breakeven'
   capitalSource: 'combined', // 'portfolio' | 'onchain' | 'manual' | 'combined'
   capitalManual: 0,
-  levels: [
+  levelsAth: [
     { drawdown: 10, capitalPct: 5,  active: true  },
     { drawdown: 20, capitalPct: 8,  active: true  },
     { drawdown: 30, capitalPct: 10, active: true  },
@@ -22,14 +23,35 @@ const ACUM_DEF = {
     { drawdown: 70, capitalPct: 15, active: true  },
     { drawdown: 80, capitalPct: 5,  active: false },
   ],
+  levelsBreakeven: [
+    { drawdown: 5,  capitalPct: 8,  active: true },
+    { drawdown: 10, capitalPct: 10, active: true },
+    { drawdown: 15, capitalPct: 12, active: true },
+    { drawdown: 20, capitalPct: 15, active: true },
+    { drawdown: 25, capitalPct: 15, active: true },
+    { drawdown: 30, capitalPct: 15, active: true },
+    { drawdown: 35, capitalPct: 10, active: true },
+    { drawdown: 40, capitalPct: 15, active: true },
+  ],
 };
 
 export function loadAcumConfig() {
   try {
     const s = JSON.parse(localStorage.getItem(ACUM_KEY));
-    if (s) return { ...ACUM_DEF, ...s, levels: s.levels || ACUM_DEF.levels };
+    if (s) {
+      const merged = { ...ACUM_DEF, ...s };
+      merged.mode = s.mode === 'breakeven' ? 'breakeven' : 'ath';
+      merged.levelsAth = s.levelsAth || s.levels || ACUM_DEF.levelsAth;
+      merged.levelsBreakeven = s.levelsBreakeven || ACUM_DEF.levelsBreakeven;
+      delete merged.levels;
+      return merged;
+    }
   } catch {}
-  return { ...ACUM_DEF, levels: ACUM_DEF.levels.map(l => ({ ...l })) };
+  return {
+    ...ACUM_DEF,
+    levelsAth: ACUM_DEF.levelsAth.map(l => ({ ...l })),
+    levelsBreakeven: ACUM_DEF.levelsBreakeven.map(l => ({ ...l })),
+  };
 }
 
 function saveAcumConfig(cfg) {

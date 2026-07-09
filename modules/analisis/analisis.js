@@ -265,11 +265,11 @@ function _acumCfgHTML(cfg, plan) {
   const allocClass = pct > 100 ? 'over' : pct > 90 ? 'warn' : '';
   const allocColor = pct > 100 ? 'var(--red)' : pct > 90 ? 'var(--gold)' : 'var(--green)';
   const nOptions = [3, 4, 5, 6, 8, 10];
-  const levelRows = cfg.levels.map((l, i) => `
+  const levelRows = plan.levels.map((l, i) => `
     <tr>
       <td><input class="acum-level-input" type="number" min="1" max="99" value="${l.drawdown}"
           onchange="acumUpdateLevelDrawdown(${i}, this.value)">%</td>
-      <td>${fu(cfg.ath * (1 - l.drawdown / 100))}</td>
+      <td>${fu(l.targetPrice)}</td>
       <td><input class="acum-level-input" type="number" min="0" max="100" value="${l.capitalPct}"
           onchange="acumUpdateLevelPct(${i}, this.value)">%</td>
       <td>
@@ -280,11 +280,18 @@ function _acumCfgHTML(cfg, plan) {
       </td>
       <td><button class="acum-remove-btn" onclick="acumRemoveLevel(${i})">×</button></td>
     </tr>`).join('');
+  const refRow = plan.mode === 'breakeven'
+    ? `<div class="acum-cfg-row">
+        <span class="acum-cfg-label">Breakeven actual</span>
+        <span style="color:var(--gold);font-weight:700">${fu(plan.referencePrice)}</span>
+        <span style="color:var(--muted);font-size:10px">automático, según lotes activos</span>
+      </div>`
+    : `<div class="acum-cfg-row">
+        <span class="acum-cfg-label">ATH referencia</span>
+        <input class="acum-cfg-input" type="number" value="${cfg.ath}" onchange="acumSetAth(this.value)">
+      </div>`;
   return `
-  <div class="acum-cfg-row">
-    <span class="acum-cfg-label">ATH referencia</span>
-    <input class="acum-cfg-input" type="number" value="${cfg.ath}" onchange="acumSetAth(this.value)">
-  </div>
+  ${refRow}
   <div class="acum-cfg-row">
     <span class="acum-cfg-label">Objetivo BTC</span>
     <input class="acum-cfg-input" type="number" value="${cfg.btcGoal}" onchange="acumSetGoal(this.value)">
@@ -292,7 +299,7 @@ function _acumCfgHTML(cfg, plan) {
   <div class="acum-cfg-row">
     <span class="acum-cfg-label">Nro. de niveles</span>
     <div class="acum-n-pills">
-      ${nOptions.map(n => `<button class="acum-n-pill${cfg.levels.length === n ? ' active' : ''}" onclick="acumSetNumLevels(${n})">${n}</button>`).join('')}
+      ${nOptions.map(n => `<button class="acum-n-pill${plan.levels.length === n ? ' active' : ''}" onclick="acumSetNumLevels(${n})">${n}</button>`).join('')}
     </div>
   </div>
   <div class="acum-alloc-bar-wrap">

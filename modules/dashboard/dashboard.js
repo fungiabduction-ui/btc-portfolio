@@ -210,6 +210,12 @@ function _acumKpiHTML(m) {
     if (plan.status === 'above_breakeven') {
       return `<div class="dash-metric-icon">📈</div><div class="dash-metric-label">Plan Acumulación</div><div class="dash-metric-value" style="color:var(--muted)">En espera</div><div class="dash-metric-sub">se activa bajo ${fu(m.breakeven)}</div>`;
     }
+    if (plan.status === 'waiting') {
+      const next = plan.levels.filter(l => l.rowStatus === 'next').sort((a, b) => a.drawdown - b.drawdown)[0];
+      return next
+        ? `<div class="dash-metric-icon">📈</div><div class="dash-metric-label">Plan Acumulación</div><div class="dash-metric-value" style="color:var(--muted)">En espera</div><div class="dash-metric-sub">próximo nivel −${next.drawdown}% en ${fu(next.targetPrice)}</div>`
+        : `<div class="dash-metric-icon">📈</div><div class="dash-metric-label">Plan Acumulación</div><div class="dash-metric-value" style="color:var(--muted)">En espera</div><div class="dash-metric-sub">sin niveles configurados</div>`;
+    }
     const lvl = plan.activeLevelIdx !== null ? plan.levels[plan.activeLevelIdx] : null;
     if (!lvl) {
       return `<div class="dash-metric-icon">📈</div><div class="dash-metric-label">Plan Acumulación</div><div class="dash-metric-value" style="color:var(--gold)">Bajo breakeven</div><div class="dash-metric-sub">sin nivel activo configurado</div>`;

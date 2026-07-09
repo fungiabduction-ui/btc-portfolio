@@ -136,26 +136,47 @@ export function calcAcumPlan(m, cfg) {
 }
 
 function _acumStatusHTML(m, cfg, plan) {
+  const mode = plan.mode === 'breakeven' ? 'breakeven' : 'ath';
+  const refLabel = mode === 'breakeven' ? 'tu breakeven' : 'ATH';
   const ddStr = plan.currentDrawdown > 0
     ? `−${plan.currentDrawdown.toFixed(1)}%`
-    : `+${Math.abs(plan.currentDrawdown).toFixed(1)}% sobre ATH`;
+    : `+${Math.abs(plan.currentDrawdown).toFixed(1)}% sobre ${refLabel}`;
   const statusColor = plan.status === 'active' ? 'green' : 'amber';
-  const statusText  = plan.status === 'above_breakeven'
-    ? `⚠️ Precio sobre breakeven (${fu(m.breakeven)}). Activación al bajar de ${fu(m.breakeven)}.`
-    : plan.status === 'active'
-    ? `✓ Bajo breakeven — nivel ${plan.activeLevelIdx !== null ? cfg.levels[plan.activeLevelIdx].drawdown + '% activo' : 'activo'}`
-    : '— Portafolio sin datos de breakeven';
+
+  let statusText;
+  if (plan.status === 'no_data') {
+    statusText = '— Portafolio sin datos de breakeven';
+  } else if (plan.status === 'above_breakeven') {
+    statusText = `⚠️ Precio sobre breakeven (${fu(m.breakeven)}). Activación al bajar de ${fu(m.breakeven)}.`;
+  } else if (plan.status === 'active') {
+    const lvl = plan.activeLevelIdx !== null ? plan.levels[plan.activeLevelIdx] : null;
+    statusText = lvl ? `✓ Nivel −${lvl.drawdown}% activo` : '✓ Bajo breakeven';
+  } else {
+    const next = plan.levels.filter(l => l.rowStatus === 'next').sort((a, b) => a.drawdown - b.drawdown)[0];
+    statusText = next
+      ? `— Esperando caída. Próximo nivel −${next.drawdown}% en ${fu(next.targetPrice)}`
+      : '— Sin niveles configurados';
+  }
+
   const btcProg = cfg.btcGoal > 0 ? Math.min(100, (m.btcDispTotal / cfg.btcGoal) * 100).toFixed(1) : 0;
   const srcLabels = { portfolio: 'Portafolio', onchain: 'On-chain', manual: 'Manual', combined: 'Combinado' };
   const manualInput = cfg.capitalSource === 'manual'
     ? `<div style="margin-top:7px"><input class="acum-cfg-input" type="number" value="${cfg.capitalManual || 0}" placeholder="USDT" style="width:110px" onchange="acumSetCapitalManual(this.value)"></div>`
     : '';
+  const ddLabel = mode === 'breakeven' ? 'Drawdown desde tu breakeven' : 'Drawdown desde ATH';
+  const ddSub   = mode === 'breakeven' ? `Breakeven actual: ${fu(m.breakeven || 0)}` : `ATH referencia: ${fu(cfg.ath)}`;
+  const modeSwitcher = `
+    <div class="acum-source-row" style="margin-top:8px">
+      <button class="acum-source-btn${mode === 'ath' ? ' active' : ''}" onclick="acumSetMode('ath')">Desde ATH</button>
+      <button class="acum-source-btn${mode === 'breakeven' ? ' active' : ''}" onclick="acumSetMode('breakeven')">Desde Breakeven</button>
+    </div>`;
   return `
   <div class="acum-status-grid">
     <div class="acum-status-card">
-      <div class="acum-sc-label">Drawdown desde ATH</div>
+      <div class="acum-sc-label">${ddLabel}</div>
       <div class="acum-sc-value" style="color:var(--gold)">${ddStr}</div>
-      <div class="acum-sc-sub">ATH referencia: ${fu(cfg.ath)}</div>
+      <div class="acum-sc-sub">${ddSub}</div>
+      ${modeSwitcher}
     </div>
     <div class="acum-status-card ${statusColor}">
       <div class="acum-sc-label">Estado del sistema</div>

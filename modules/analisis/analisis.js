@@ -247,6 +247,15 @@ function _acumResultsHTML(m, cfg, plan) {
        <div class="acum-result-sub">para llegar a ${cfg.btcGoal} ₿ (+${fbtc(plan.btcGoalGap)} ₿ faltantes)</div>`
     : `<div class="acum-result-value" style="color:var(--green)">Objetivo cubierto</div>
        <div class="acum-result-sub">Superávit ${fbtc(Math.abs(plan.btcGoalGap))} ₿</div>`;
+  const improvCard = plan.totals.usdtPlan > 0
+    ? `<div class="acum-result-card">
+        <div class="acum-result-label">Mejora vs comprar todo hoy</div>
+        <div class="acum-result-value" style="color:${plan.improvementPct > 0 ? 'var(--green)' : 'var(--muted)'}">
+          ${plan.improvementPct > 0 ? '−' + plan.improvementPct.toFixed(2) + '%' : 'Sin diferencia'}
+        </div>
+        <div class="acum-result-sub">${fu(plan.blendedBE)} escalonado vs ${fu(plan.beIfNow)} de una vez</div>
+      </div>`
+    : '';
   return `
   <div class="acum-results">
     <div class="acum-result-card">
@@ -263,6 +272,7 @@ function _acumResultsHTML(m, cfg, plan) {
       <div class="acum-result-label">Capital adicional para objetivo</div>
       ${gapContent}
     </div>
+    ${improvCard}
   </div>`;
 }
 

@@ -1,5 +1,6 @@
 import { getMetrics } from '../../core/engine.js';
-import { fu, fbtc, fpct } from '../../core/utils.js';
+import { fu, fbtc, fpct, sN } from '../../core/utils.js';
+import { getAlertas, saveAlertas } from '../../core/api-precio.js';
 
 let _app = null;
 let _activeSubTab = 'dashboard';
@@ -206,7 +207,11 @@ function _acumStatusHTML(m, cfg, plan) {
 function _acumTableHTML(plan) {
   const rowClass = { active: 'acum-row-active', next: 'acum-row-next', available: 'acum-row-available', off: 'acum-row-off' };
   const badge    = { active: '● ACTIVO', next: '◎ PRÓXIMO', available: '○ DISPONIBLE', off: '✗ INACTIVO' };
-  const rows = plan.levels.map((l, i) => `
+  const rows = plan.levels.map((l, i) => {
+    const alertBtn = (l.rowStatus === 'next' || l.rowStatus === 'available')
+      ? `<button class="acum-alert-btn" onclick="acumCreateAlert(${i})" title="Crear alerta en ${fu(l.targetPrice)}">🔔</button>`
+      : '';
+    return `
     <tr class="${rowClass[l.rowStatus] || ''}">
       <td style="color:var(--muted)">${i + 1}</td>
       <td style="color:var(--gold);font-weight:600">−${l.drawdown}%</td>
@@ -214,8 +219,9 @@ function _acumTableHTML(plan) {
       <td style="color:var(--muted)">${l.capitalPct}%</td>
       <td style="color:var(--green);font-weight:600">${fu(l.usdtAmount)}</td>
       <td style="color:var(--blue)">${fbtc(l.btcAmount)}</td>
-      <td><span class="acum-badge ${l.rowStatus}">${badge[l.rowStatus]}</span></td>
-    </tr>`).join('');
+      <td><span class="acum-badge ${l.rowStatus}">${badge[l.rowStatus]}</span>${alertBtn}</td>
+    </tr>`;
+  }).join('');
   const t = plan.totals;
   return `
   <table class="acum-table">
@@ -647,6 +653,30 @@ window.acumSetMode = function(mode) {
   cfg.mode = mode === 'breakeven' ? 'breakeven' : 'ath';
   saveAcumConfig(cfg);
   _acumRefresh();
+};
+
+window.acumCreateAlert = function(idx) {
+  const m = getMetrics();
+  if (!m) return;
+  const cfg  = loadAcumConfig();
+  const plan = calcAcumPlan(m, cfg);
+  const lvl  = plan.levels[idx];
+  if (!lvl) return;
+
+  const alertas = getAlertas();
+  const dup = alertas.some(a => !a.disparada && a.tipo === 'below' && Math.abs(a.precio - lvl.targetPrice) < 0.01);
+  if (dup) { sN('Ya existe una alerta en ese precio', 'warn'); return; }
+
+  const create = () => {
+    alertas.push({ id: 'A-' + Date.now(), precio: lvl.targetPrice, tipo: 'below', disparada: false, ts: Date.now() });
+    saveAlertas(alertas);
+    sN(`Alerta creada en ${fu(lvl.targetPrice)}`, 'ok');
+  };
+  if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    Notification.requestPermission().then(create);
+  } else {
+    create();
+  }
 };
 
 window.acumToggleGuide = function() {

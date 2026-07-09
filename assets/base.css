@@ -198,6 +198,7 @@ tfoot td:first-child,tfoot td:nth-child(2){text-align:left}
 #toast.ok{border-color:var(--green);color:var(--green)}
 #toast.err{border-color:var(--red);color:var(--red)}
 #toast.info{border-color:var(--blue);color:var(--blue)}
+#toast.warn{border-color:var(--gold);color:var(--gold)}
 
 /* WELCOME */
 .welcome{text-align:center;padding:80px 20px}
@@ -382,9 +383,11 @@ tfoot td:first-child,tfoot td:nth-child(2){text-align:left}
 .acum-badge.next      { background: rgba(240,185,11,.12); color: var(--gold); }
 .acum-badge.available { background: rgba(107,143,168,.1); color: var(--muted); }
 .acum-badge.off       { background: rgba(107,143,168,.08); color: var(--muted2); }
+.acum-alert-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 11px; margin-left: 6px; padding: 0 2px; }
+.acum-alert-btn:hover { color: var(--gold); }
 
 /* Results */
-.acum-results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0; }
+.acum-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 14px 0; }
 .acum-result-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
 .acum-result-card.gap     { border-color: rgba(246,70,93,.35); background: rgba(246,70,93,.04); }
 .acum-result-card.surplus { border-color: rgba(14,203,129,.35);  background: rgba(14,203,129,.04);  }

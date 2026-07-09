@@ -41,8 +41,8 @@ export function loadAcumConfig() {
     if (s) {
       const merged = { ...ACUM_DEF, ...s };
       merged.mode = s.mode === 'breakeven' ? 'breakeven' : 'ath';
-      merged.levelsAth = s.levelsAth || s.levels || ACUM_DEF.levelsAth;
-      merged.levelsBreakeven = s.levelsBreakeven || ACUM_DEF.levelsBreakeven;
+      merged.levelsAth = (s.levelsAth || s.levels || ACUM_DEF.levelsAth).map(l => ({ ...l }));
+      merged.levelsBreakeven = (s.levelsBreakeven || ACUM_DEF.levelsBreakeven).map(l => ({ ...l }));
       delete merged.levels;
       return merged;
     }

@@ -330,6 +330,9 @@ function _guideHTML() {
       <div style="color:var(--text);font-weight:600;margin:10px 0 4px">Zona de activación</div>
       <p>El plan se activa solo cuando el precio está <strong style="color:var(--gold)">por debajo de tu Breakeven</strong>. Si el precio supera el breakeven, todos los niveles cambian a estado "DISPONIBLE" (no se ejecuta nada aún). Esto evita comprar en zona de ganancias cuando no es necesario.</p>
 
+      <div style="color:var(--text);font-weight:600;margin:10px 0 4px">Modo ATH vs Modo Breakeven</div>
+      <p><strong style="color:var(--gold)">Desde ATH</strong>: los niveles se miden como % de caída desde tu máximo histórico configurado — pensado para grandes caídas de ciclo. <strong style="color:var(--gold)">Desde Breakeven</strong>: los niveles se miden como % de caída desde tu costo promedio actual — una grilla más ajustada para seguir promediando cerca de tu posición real. En este modo no hay "zona de activación" separada: cada nivel ya está definido bajo tu breakeven, así que se activa apenas el precio lo cruza.</p>
+
       <div style="color:var(--text);font-weight:600;margin:10px 0 4px">Estados de cada nivel</div>
       <ul style="padding-left:16px;margin:0">
         <li><strong style="color:var(--green)">● ACTIVO</strong> — el precio ya cruzó este nivel, podés ejecutar la compra.</li>
